@@ -1,7 +1,7 @@
 # docker compose up -d --build
 #       -> infrastructure + all four services built from source
 #
-# docker compose up -d mysql zookeeper kafka-broker kafka-ui kafka-schema-registry keycloak-db keycloak
+# docker compose up -d mysql zookeeper kafka-broker kafka-ui kafka-schema-registry keycloak-db keycloak lgtm
 #       -> infrastructure only (run the services from the IDE)
 
 services:
@@ -126,6 +126,17 @@ services:
     depends_on:
       keycloak-db:
         condition: service_healthy
+
+  # Monitoring tool for traces, metrics and logs: http://localhost:3000 (admin / admin)
+  # Services send their data to port 4318
+  lgtm:
+    image: grafana/otel-lgtm:latest
+    container_name: lgtm
+    restart: unless-stopped
+    ports:
+      - "3000:3000"   # Grafana web UI
+      - "4317:4317"   # receives data over gRPC
+      - "4318:4318"   # receives data over HTTP
 
   # Application services
 
