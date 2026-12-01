@@ -173,6 +173,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/ticketing
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka-broker:29092
       INVENTORY_SERVICE_URL: http://inventory-service:8080/api/v1/inventory
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://lgtm:4318/v1/metrics
     depends_on:
       mysql:
         condition: service_healthy
@@ -194,6 +196,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/ticketing
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka-broker:29092
       INVENTORY_SERVICE_URL: http://inventory-service:8080/api/v1/inventory
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://lgtm:4318/v1/metrics
     depends_on:
       mysql:
         condition: service_healthy
