@@ -219,6 +219,8 @@ services:
     environment:
       BOOKING_SERVICE_URL: http://booking-service:8081
       INVENTORY_SERVICE_URL: http://inventory-service:8080
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://lgtm:4318/v1/metrics
       # Inside Docker, Keycloak listens on 8080 (8091 is only the local port)
       KEYCLOAK_AUTH_JWK_SET_URI: http://keycloak:8080/realms/ticketing-security-realm/protocol/openid-connect/certs
     depends_on:
