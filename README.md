@@ -200,7 +200,7 @@ The circuit breaker appears in the health response after the first request to th
 
 ### Distributed tracing
 
-One booking is one trace across all services
+One booking is one trace across all services.
 
 To see it yourself:
 
@@ -213,7 +213,7 @@ How the trace ID travels between services:
 | Hop                                       | How                                                                  |
 |-------------------------------------------|----------------------------------------------------------------------|
 | HTTP (booking → inventory, order → inventory) | `RestClient` from Spring's `RestClient.Builder` adds the `traceparent` header |
-| Kafka (booking → order)                   | `observation-enabled` on the Kafka template and listener adds the header to the message |e circuit breaker appears in the health response after the first request to the booking route.
+| Kafka (booking → order)                   | `observation-enabled` on the Kafka template and listener
 
 ## Tests
 
