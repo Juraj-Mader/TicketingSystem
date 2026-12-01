@@ -46,6 +46,7 @@ Client --> API Gateway :8090
 - Spring Cloud Gateway (Server MVC), Resilience4j
 - Spring Data JPA, MySQL, Flyway
 - Spring Kafka
+- OpenTelemetry, Grafana LGTM (Grafana, Tempo, Prometheus)
 - Spring Security OAuth2 Resource Server, Keycloak
 - Bean Validation, `ProblemDetail` error responses
 - springdoc-openapi (Swagger UI)
@@ -67,6 +68,7 @@ Client --> API Gateway :8090
 | Database migrations      | Flyway creates the tables and inserts sample data on startup              |
 | API documentation        | Swagger UI per service and aggregated in the gateway                       |
 | Automated tests and CI   | unit, controller and Testcontainers tests run on every push                |
+| Distributed tracing      | one booking = one trace across all services and Kafka (OpenTelemetry)     |
 
 ## Running locally
 
@@ -75,10 +77,10 @@ You need JDK 21 and Docker Desktop.
 ### Option 1: services in the IDE
 
 Start only the infrastructure (MySQL, ZooKeeper, Kafka, Kafka UI, Schema Registry, Keycloak with
-its own MySQL database):
+its own MySQL database, Grafana LGTM):
 
 ```bash
-docker compose up -d mysql zookeeper kafka-broker kafka-ui kafka-schema-registry keycloak-db keycloak
+docker compose up -d mysql zookeeper kafka-broker kafka-ui kafka-schema-registry keycloak-db keycloak lgtm
 ```
 
 Wait until Keycloak has started and imported the realm:
@@ -186,11 +188,32 @@ The gateway page has a dropdown in the top right corner to switch between servic
 
 ## Monitoring
 
-| Endpoint                              | Description                                |
-|---------------------------------------|--------------------------------------------|
-| http://localhost:8090/actuator/health | gateway health incl. circuit breaker state |
+Every service sends traces and metrics with OpenTelemetry to Grafana LGTM
+(Grafana, Tempo and Prometheus in one container).
+
+| URL                                   | Description                                 |
+|---------------------------------------|---------------------------------------------|
+| http://localhost:3000                 | Grafana (admin / admin): traces and metrics |
+| http://localhost:8090/actuator/health | gateway health incl. circuit breaker state  |
 
 The circuit breaker appears in the health response after the first request to the booking route.
+
+### Distributed tracing
+
+One booking is one trace across all services
+
+To see it yourself:
+
+1. Create a booking (see [API](#api))
+2. Open Grafana → **Explore** → **Tempo** → **Search**
+3. Service Name `bookingservice` → **Run query** → open the newest trace
+
+How the trace ID travels between services:
+
+| Hop                                       | How                                                                  |
+|-------------------------------------------|----------------------------------------------------------------------|
+| HTTP (booking → inventory, order → inventory) | `RestClient` from Spring's `RestClient.Builder` adds the `traceparent` header |
+| Kafka (booking → order)                   | `observation-enabled` on the Kafka template and listener adds the header to the message |e circuit breaker appears in the health response after the first request to the booking route.
 
 ## Tests
 
@@ -236,6 +259,8 @@ Windows (PowerShell):
   order is rejected, but the client has already received a success response.
 - **No distributed transaction:** if the capacity update succeeds but saving the order fails, the
   tickets are subtracted without an order. A Saga or Outbox pattern would solve this.
+- **Tracing samples 100% of requests:** fine for local development. In production you would
+    sample a smaller share to keep the trace storage cost down.
 
 ## Roadmap
 
@@ -248,3 +273,4 @@ Windows (PowerShell):
 - [x] Dockerfiles for all services
 - [x] CI pipeline with GitHub Actions
 - [x] Integration tests with Testcontainers
+- [x] Distributed tracing and metrics with OpenTelemetry and Grafana
