@@ -61,7 +61,7 @@ services:
   kafka-ui:
     container_name: KAFKA-UI
     restart: unless-stopped
-    image: provectuslabs/kafka-ui:latest
+    image: ghcr.io/kafbat/kafka-ui:v1.5.1
     ports:
       - "8084:8080"
     depends_on:
@@ -130,7 +130,7 @@ services:
   # Monitoring tool for traces, metrics and logs: http://localhost:3000 (admin / admin)
   # Services send their data to port 4318
   lgtm:
-    image: grafana/otel-lgtm:latest
+    image: grafana/otel-lgtm:0.42.0
     container_name: lgtm
     restart: unless-stopped
     ports:
