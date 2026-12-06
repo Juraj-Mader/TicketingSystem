@@ -783,7 +783,7 @@
       "enabled": true,
       "alwaysDisplayInConsole": false,
       "clientAuthenticatorType": "client-secret",
-      "secret": "7Q6gYz1g2xuXtUlvjC87290IAxsGhO3O",
+      "secret": "${TICKETING_CLIENT_SECRET}",
       "redirectUris": [
         "/*"
       ],

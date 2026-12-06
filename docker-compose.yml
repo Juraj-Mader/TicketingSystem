@@ -97,12 +97,12 @@ services:
     volumes:
       - ./volume-data/mysql_keycloak_data:/var/lib/mysql
     environment:
-      MYSQL_ROOT_PASSWORD: root
+      MYSQL_ROOT_PASSWORD: ${KEYCLOAK_DB_ROOT_PASSWORD:?set in .env}
       MYSQL_DATABASE: keycloak
       MYSQL_USER: keycloak
-      MYSQL_PASSWORD: password
+      MYSQL_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set in .env}
     healthcheck:
-      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot" ]
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1" ]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -118,9 +118,11 @@ services:
       KC_DB: mysql
       KC_DB_URL: jdbc:mysql://keycloak-db:3306/keycloak
       KC_DB_USERNAME: keycloak
-      KC_DB_PASSWORD: password
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set in .env}
       KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: admin
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set in .env}
+      # The realm file reads this value when Keycloak imports it
+      TICKETING_CLIENT_SECRET: ${TICKETING_CLIENT_SECRET:?set in .env}
     ports:
       - "8091:8080"
     volumes:
