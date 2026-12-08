@@ -74,6 +74,20 @@ Client --> API Gateway :8090
 
 You need JDK 21 and Docker Desktop.
 
+### Configuration (do this first)
+
+Passwords and the Keycloak client secret are not stored in the repository. Copy the template
+once; its demo values work as they are:
+
+```bash
+cp .env.example .env
+```
+
+On Windows PowerShell: `Copy-Item .env.example .env`
+
+For anything other than local testing, replace every `change-me` value in `.env` with a strong
+one. `.env` is in `.gitignore`, so it is never committed.
+
 ### Option 1: services in the IDE
 
 Start only the infrastructure (MySQL, ZooKeeper, Kafka, Kafka UI, Schema Registry, Keycloak with
@@ -95,6 +109,9 @@ Then start the services from the IDE in this order:
 2. booking-service
 3. order-service
 4. apigateway
+
+The services read the database login from environment variables. In each run configuration of
+inventory, booking and order service, set `DB_USERNAME=ticketing;DB_PASSWORD=<DB_PASSWORD from .env>`.
 
 ### Sample data
 
@@ -121,13 +138,15 @@ The first build takes a few minutes. Stop the services in the IDE first, they us
 Every request through the gateway needs a bearer token from Keycloak, except the Swagger UI and
 API docs.
 
-- Keycloak admin console: http://localhost:8091 (admin / admin)
+- Keycloak admin console: http://localhost:8091 (user `admin`, password `KEYCLOAK_ADMIN_PASSWORD` from `.env`)
 - Realm: `ticketing-security-realm`
 - Grant type: Client Credentials
 - Client ID: `ticketing-client-id`
-- Client secret: in `docker/keycloak/realms/ticketing-security-realm.json`
+- Client secret: `TICKETING_CLIENT_SECRET` from `.env`
 
-> The client secret and all passwords in this repository are for local development only.
+> Keycloak reads the realm file only on its first start and fills in `${TICKETING_CLIENT_SECRET}`
+> from `.env`. To change the secret or the Keycloak passwords later, run `docker compose down`,
+> delete `volume-data/mysql_keycloak_data` and start again.
 
 The realm is imported automatically on the first start of the Keycloak container. Keycloak stores
 its data in its own MySQL container, so the realm survives `docker compose down`.
@@ -139,7 +158,7 @@ In Postman, use Authorization > OAuth 2.0 > Get New Access Token with:
 | Grant type     | Client Credentials                                                                 |
 | Access token URL | `http://localhost:8091/realms/ticketing-security-realm/protocol/openid-connect/token` |
 | Client ID      | `ticketing-client-id`                                                              |
-| Client secret  | from the realm file                                                                |
+| Client secret  | `TICKETING_CLIENT_SECRET` from `.env`                                              |
 
 ## API
 
@@ -274,3 +293,4 @@ Windows (PowerShell):
 - [x] CI pipeline with GitHub Actions
 - [x] Integration tests with Testcontainers
 - [x] Distributed tracing and metrics with OpenTelemetry and Grafana
+- [x] Credentials moved to `.env`, non-root database user, rotated client secret
