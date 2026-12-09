@@ -1,5 +1,6 @@
 package com.ticketing.booking.controller;
 
+import com.ticketing.booking.exception.ErrorCode;
 import com.ticketing.booking.exception.NotEnoughTicketsException;
 import com.ticketing.booking.exception.ResourceNotFoundException;
 import com.ticketing.booking.request.BookingRequest;
@@ -58,7 +59,8 @@ class BookingControllerTest {
 
         mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.ticketCount").value("ticketCount must be greater than 0"));
+                .andExpect(jsonPath("$.errors.ticketCount").value("ticketCount must be greater than 0"))
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
 
         verifyNoInteractions(bookingService);
     }
@@ -66,11 +68,12 @@ class BookingControllerTest {
     @Test
     void createBooking_customerMissing_returns404() throws Exception {
         when(bookingService.createBooking(any(BookingRequest.class)))
-                .thenThrow(new ResourceNotFoundException("Customer not found: 1"));
+                .thenThrow(new ResourceNotFoundException(ErrorCode.CUSTOMER_NOT_FOUND, "Customer not found: 1"));
 
         mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.detail").value("Customer not found: 1"));
+                .andExpect(jsonPath("$.detail").value("Customer not found: 1"))
+                .andExpect(jsonPath("$.code").value("CUSTOMER_NOT_FOUND"));
     }
 
     @Test
@@ -79,7 +82,8 @@ class BookingControllerTest {
                 .thenThrow(new NotEnoughTicketsException("Not enough tickets"));
 
         mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("NOT_ENOUGH_TICKETS"));
     }
 
     @Test
@@ -89,6 +93,7 @@ class BookingControllerTest {
 
         mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
                 .andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.detail").value("Inventory service is not available"));
+                .andExpect(jsonPath("$.detail").value("Inventory service is not available"))
+                .andExpect(jsonPath("$.code").value("INVENTORY_UNAVAILABLE"));
     }
 }

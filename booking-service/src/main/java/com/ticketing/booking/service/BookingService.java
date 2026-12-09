@@ -3,6 +3,7 @@ package com.ticketing.booking.service;
 import com.ticketing.booking.client.InventoryServiceClient;
 import com.ticketing.booking.entity.Customer;
 import com.ticketing.booking.event.BookingEvent;
+import com.ticketing.booking.exception.ErrorCode;
 import com.ticketing.booking.exception.NotEnoughTicketsException;
 import com.ticketing.booking.exception.ResourceNotFoundException;
 import com.ticketing.booking.repository.CustomerRepository;
@@ -34,7 +35,7 @@ public class BookingService {
     }
     public BookingResponse createBooking(final BookingRequest request) {
         Customer customer = customerRepository.findById(request.getUserId())
-                .orElseThrow(() -> new ResourceNotFoundException("Customer not found: " + request.getUserId()));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.CUSTOMER_NOT_FOUND, "Customer not found: " + request.getUserId()));
 
         final EventInventoryResponse inventoryResponse =
                 inventoryServiceClient.getInventory(request.getEventId());
