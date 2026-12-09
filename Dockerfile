@@ -12,6 +12,10 @@ RUN --mount=type=cache,target=/root/.m2 \
 # Stage 2: run the JAR
 FROM eclipse-temurin:21-jre
 ARG MODULE
+# Normal user without admin rights, so a hacked app can't control the container
+RUN groupadd --system app && useradd --system --gid app app
 WORKDIR /app
 COPY --from=build /app/${MODULE}/target/*.jar app.jar
+# Everything after this line runs as "app", not root
+USER app
 ENTRYPOINT ["java", "-jar", "app.jar"]
