@@ -3,6 +3,7 @@ package com.ticketing.inventory.service;
 import com.ticketing.inventory.entity.Event;
 import com.ticketing.inventory.entity.Venue;
 import com.ticketing.inventory.exception.CapacityConflictException;
+import com.ticketing.inventory.exception.ErrorCode;
 import com.ticketing.inventory.exception.NotEnoughTicketsException;
 import com.ticketing.inventory.exception.ResourceNotFoundException;
 import com.ticketing.inventory.repository.EventRepository;
@@ -44,7 +45,7 @@ public class InventoryService {
 
     public VenueInventoryResponse getVenueInformation(final Long venueId) {
         final Venue venue = venueRepository.findById(venueId)
-                .orElseThrow(() -> new ResourceNotFoundException("Venue not found: " + venueId));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.VENUE_NOT_FOUND, "Venue not found: " + venueId));
 
         return VenueInventoryResponse.builder()
                 .venueId(venue.getId())
@@ -56,7 +57,7 @@ public class InventoryService {
     public EventInventoryResponse getEventInventory(final Long eventId) {
 
         final Event event = eventRepository.findById(eventId)
-                .orElseThrow(() -> new ResourceNotFoundException("Event not found: " + eventId));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.EVENT_NOT_FOUND, "Event not found: " + eventId));
 
         return EventInventoryResponse.builder()
                 .eventId(event.getId())
@@ -73,7 +74,7 @@ public class InventoryService {
             throw new IllegalArgumentException("Tickets booked must be greater than 0");
         }
         if (!eventRepository.existsById(eventId)) {
-            throw new ResourceNotFoundException("Event not found: " + eventId);
+            throw new ResourceNotFoundException(ErrorCode.EVENT_NOT_FOUND, "Event not found: " + eventId);
         }
 
         int updatedRows = eventRepository.decreaseCapacity(eventId, ticketsBooked);
@@ -91,7 +92,7 @@ public class InventoryService {
         }
 
         final Venue venue = venueRepository.findById(venueId)
-                .orElseThrow(() -> new ResourceNotFoundException("Venue not found: " + venueId));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.VENUE_NOT_FOUND, "Venue not found: " + venueId));
 
         if (eventRepository.existsByVenue_IdAndTotalCapacityGreaterThan(venueId, venueCapacity)) {
             throw new CapacityConflictException(
