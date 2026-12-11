@@ -3,6 +3,7 @@ package com.ticketing.inventory.service;
 import com.ticketing.inventory.entity.Event;
 import com.ticketing.inventory.entity.Venue;
 import com.ticketing.inventory.exception.CapacityConflictException;
+import com.ticketing.inventory.exception.ErrorCode;
 import com.ticketing.inventory.exception.NotEnoughTicketsException;
 import com.ticketing.inventory.exception.ResourceNotFoundException;
 import com.ticketing.inventory.repository.EventRepository;
@@ -62,7 +63,8 @@ class InventoryServiceTest {
 
         assertThatThrownBy(() -> inventoryService.getEventInventory(99L))
                 .isInstanceOf(ResourceNotFoundException.class)
-                .hasMessage("Event not found: 99");
+                .hasMessage("Event not found: 99")
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.EVENT_NOT_FOUND);
     }
 
     // updateEventCapacity
@@ -135,7 +137,8 @@ class InventoryServiceTest {
         when(venueRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> inventoryService.updateVenueCapacity(99L, 30000L))
-                .isInstanceOf(ResourceNotFoundException.class);
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.VENUE_NOT_FOUND);
     }
 
     @Test

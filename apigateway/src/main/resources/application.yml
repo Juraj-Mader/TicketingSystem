@@ -119,4 +119,4 @@ springdoc:
 # ---------- Public URLs (no JWT needed) ----------
 security:
   excluded:
-    urls: "/swagger-ui.html, /swagger-ui/**, /docs/**, /v3/api-docs/**, /swagger-resources/**, /api-docs/**"
+    urls: "/swagger-ui.html, /swagger-ui/**, /docs/**, /v3/api-docs/**, /swagger-resources/**, /api-docs/**, /actuator/health/liveness, /actuator/health/readiness"

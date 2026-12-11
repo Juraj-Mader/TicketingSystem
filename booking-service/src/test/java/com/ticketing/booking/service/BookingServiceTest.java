@@ -3,6 +3,7 @@ package com.ticketing.booking.service;
 import com.ticketing.booking.client.InventoryServiceClient;
 import com.ticketing.booking.entity.Customer;
 import com.ticketing.booking.event.BookingEvent;
+import com.ticketing.booking.exception.ErrorCode;
 import com.ticketing.booking.exception.NotEnoughTicketsException;
 import com.ticketing.booking.exception.ResourceNotFoundException;
 import com.ticketing.booking.repository.CustomerRepository;
@@ -117,7 +118,7 @@ class BookingServiceTest {
     void createBooking_eventMissing_throwsNotFound() {
         when(customerRepository.findById(1L)).thenReturn(Optional.of(customer()));
         when(inventoryServiceClient.getInventory(99L))
-                .thenThrow(new ResourceNotFoundException("Event not found: 99"));
+                .thenThrow(new ResourceNotFoundException(ErrorCode.EVENT_NOT_FOUND, "Event not found: 99"));
 
         assertThatThrownBy(() -> bookingService.createBooking(request(1, 99, 2)))
                 .isInstanceOf(ResourceNotFoundException.class);

@@ -63,16 +63,32 @@ Client --> API Gateway :8090
 | Event-driven orders      | booking and order service communicate over Kafka                           |
 | No overbooking           | capacity is lowered with one atomic SQL update (`left_capacity >= n`)      |
 | Fault tolerance          | circuit breaker on the booking route with a fallback response              |
-| Clear error responses    | `ProblemDetail` JSON with 400 / 404 / 409 / 503                            |
+| Clear error responses    | `ProblemDetail` JSON with a stable `code` from an `ErrorCode` enum         |                            |
 | Request validation       | `@Valid` with `@NotNull` and `@Positive` on the booking request            |
-| Database migrations      | Flyway creates the tables and inserts sample data on startup              |
+| Database migrations      | Flyway creates the tables and inserts sample data on startup               |
 | API documentation        | Swagger UI per service and aggregated in the gateway                       |
 | Automated tests and CI   | unit, controller and Testcontainers tests run on every push                |
-| Distributed tracing      | one booking = one trace across all services and Kafka (OpenTelemetry)     |
+| Distributed tracing      | one booking = one trace across all services and Kafka (OpenTelemetry)      |
+| Health checks            | readiness checks incl. database; Compose starts services in order          |
+| Hardened containers      | non-root user, pinned image versions, credentials only in `.env`           |
 
 ## Running locally
 
 You need JDK 21 and Docker Desktop.
+
+### Configuration (do this first)
+
+Passwords and the Keycloak client secret are not stored in the repository. Copy the template
+once; its demo values work as they are:
+
+```bash
+cp .env.example .env
+```
+
+On Windows PowerShell: `Copy-Item .env.example .env`
+
+For anything other than local testing, replace every `change-me` value in `.env` with a strong
+one. `.env` is in `.gitignore`, so it is never committed.
 
 ### Option 1: services in the IDE
 
@@ -95,6 +111,9 @@ Then start the services from the IDE in this order:
 2. booking-service
 3. order-service
 4. apigateway
+
+The services read the database login from environment variables. In each run configuration of
+inventory, booking and order service, set `DB_USERNAME=ticketing;DB_PASSWORD=<DB_PASSWORD from .env>`.
 
 ### Sample data
 
@@ -121,13 +140,15 @@ The first build takes a few minutes. Stop the services in the IDE first, they us
 Every request through the gateway needs a bearer token from Keycloak, except the Swagger UI and
 API docs.
 
-- Keycloak admin console: http://localhost:8091 (admin / admin)
+- Keycloak admin console: http://localhost:8091 (user `admin`, password `KEYCLOAK_ADMIN_PASSWORD` from `.env`)
 - Realm: `ticketing-security-realm`
 - Grant type: Client Credentials
 - Client ID: `ticketing-client-id`
-- Client secret: in `docker/keycloak/realms/ticketing-security-realm.json`
+- Client secret: `TICKETING_CLIENT_SECRET` from `.env`
 
-> The client secret and all passwords in this repository are for local development only.
+> Keycloak reads the realm file only on its first start and fills in `${TICKETING_CLIENT_SECRET}`
+> from `.env`. To change the secret or the Keycloak passwords later, run `docker compose down`,
+> delete `volume-data/mysql_keycloak_data` and start again.
 
 The realm is imported automatically on the first start of the Keycloak container. Keycloak stores
 its data in its own MySQL container, so the realm survives `docker compose down`.
@@ -139,7 +160,7 @@ In Postman, use Authorization > OAuth 2.0 > Get New Access Token with:
 | Grant type     | Client Credentials                                                                 |
 | Access token URL | `http://localhost:8091/realms/ticketing-security-realm/protocol/openid-connect/token` |
 | Client ID      | `ticketing-client-id`                                                              |
-| Client secret  | from the realm file                                                                |
+| Client secret  | `TICKETING_CLIENT_SECRET` from `.env`                                              |
 
 ## API
 
@@ -166,15 +187,29 @@ Example booking request:
 
 ### Error responses
 
-Errors are returned as `ProblemDetail` JSON:
+Errors are returned as `ProblemDetail` JSON. Every error from the inventory and booking service
+has a stable `code`, so clients can rely on it even if the message text changes.
 
-| Status | When                                                        |
-|--------|-------------------------------------------------------------|
-| 400    | invalid request, e.g. missing `eventId`, `ticketCount` ≤ 0 or capacity ≤ 0 |
-| 401    | missing or invalid JWT                                      |
-| 404    | customer, event or venue not found                          |
-| 409    | not enough tickets, or venue capacity smaller than one of its events |
-| 503    | inventory service not reachable, or booking service down (circuit breaker fallback) |
+Example (shortened):
+
+```json
+{
+  "status": 404,
+  "title": "Customer not found",
+  "detail": "Customer not found: 99",
+  "code": "CUSTOMER_NOT_FOUND"
+}
+```
+
+| Status | `code`                                                     | When                                                                 |
+|--------|------------------------------------------------------------|----------------------------------------------------------------------|
+| 400    | `VALIDATION_FAILED`                                        | invalid request, e.g. missing `eventId`, `ticketCount` ≤ 0 or capacity ≤ 0 |
+| 401    | –                                                          | missing or invalid JWT (gateway)                                     |
+| 404    | `CUSTOMER_NOT_FOUND`, `EVENT_NOT_FOUND`, `VENUE_NOT_FOUND` | customer, event or venue not found                                   |
+| 409    | `NOT_ENOUGH_TICKETS`, `CAPACITY_CONFLICT`                  | not enough tickets, or venue capacity smaller than one of its events |
+| 503    | `INVENTORY_UNAVAILABLE`                                    | inventory service not reachable                                      |
+| 503    | –                                                          | booking service down (circuit breaker fallback in the gateway)       |
+
 
 ## API documentation
 
@@ -191,10 +226,11 @@ The gateway page has a dropdown in the top right corner to switch between servic
 Every service sends traces and metrics with OpenTelemetry to Grafana LGTM
 (Grafana, Tempo and Prometheus in one container).
 
-| URL                                   | Description                                 |
-|---------------------------------------|---------------------------------------------|
-| http://localhost:3000                 | Grafana (admin / admin): traces and metrics |
-| http://localhost:8090/actuator/health | gateway health incl. circuit breaker state  |
+| URL                                             | Description                                                    |
+|-------------------------------------------------|----------------------------------------------------------------|
+| http://localhost:3000                           | Grafana (admin / admin): traces and metrics                    |
+| http://localhost:8080/actuator/health/readiness | readiness of a service (also on 8081, 8082, 8090), used by Docker |
+| http://localhost:8090/actuator/health           | gateway health incl. circuit breaker state (needs a JWT)       |
 
 The circuit breaker appears in the health response after the first request to the booking route.
 
@@ -274,3 +310,5 @@ Windows (PowerShell):
 - [x] CI pipeline with GitHub Actions
 - [x] Integration tests with Testcontainers
 - [x] Distributed tracing and metrics with OpenTelemetry and Grafana
+- [x] Credentials moved to `.env`, non-root database user, rotated client secret
+- [x] Production foundations: health checks, non-root containers, HTTP timeouts, pinned images, `ErrorCode` enum

@@ -1,6 +1,5 @@
 package com.ticketing.inventory.exception;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -10,29 +9,29 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ProblemDetail handleNotFound(ResourceNotFoundException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
-        problem.setTitle("Resource not found");
-        return problem;
+        return problem(ex.getErrorCode(), ex.getMessage());
     }
 
     @ExceptionHandler(NotEnoughTicketsException.class)
     public ProblemDetail handleNotEnoughTickets(NotEnoughTicketsException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
-        problem.setTitle("Not enough tickets");
-        return problem;
+        return problem(ErrorCode.NOT_ENOUGH_TICKETS, ex.getMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ProblemDetail handleBadArgument(IllegalArgumentException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
-        problem.setTitle("Invalid request");
-        return problem;
+        return problem(ErrorCode.VALIDATION_FAILED, ex.getMessage());
     }
 
     @ExceptionHandler(CapacityConflictException.class)
     public ProblemDetail handleCapacityConflict(CapacityConflictException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
-        problem.setTitle("Capacity conflict");
+        return problem(ErrorCode.CAPACITY_CONFLICT, ex.getMessage());
+    }
+
+    // Builds every error response the same way: status and title come from the enum
+    private ProblemDetail problem(ErrorCode errorCode, String detail) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(errorCode.getStatus(), detail);
+        problem.setTitle(errorCode.getTitle());
+        problem.setProperty("code", errorCode.name());
         return problem;
     }
 }

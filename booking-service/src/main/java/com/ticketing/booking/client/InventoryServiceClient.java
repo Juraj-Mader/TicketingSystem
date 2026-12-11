@@ -1,5 +1,6 @@
 package com.ticketing.booking.client;
 
+import com.ticketing.booking.exception.ErrorCode;
 import com.ticketing.booking.exception.ResourceNotFoundException;
 import com.ticketing.booking.response.EventInventoryResponse;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,7 +25,7 @@ public class InventoryServiceClient {
                     .retrieve()
                     .body(EventInventoryResponse.class);
         } catch (HttpClientErrorException.NotFound ex) {
-            throw new ResourceNotFoundException("Event not found: " + eventId);
+            throw new ResourceNotFoundException(ErrorCode.EVENT_NOT_FOUND, "Event not found: " + eventId);
         }
     }
 }

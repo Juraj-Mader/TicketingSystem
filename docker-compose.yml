@@ -13,8 +13,10 @@ services:
     container_name: mysql
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: password
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set in .env}
       MYSQL_DATABASE: ticketing
+      MYSQL_USER: ${DB_USERNAME:?set in .env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set in .env}
     ports:
       - "3306:3306"
     volumes:
@@ -22,7 +24,7 @@ services:
       - db-logs:/var/log/mysql
     # Services wait for this check, so they only start once MySQL accepts connections
     healthcheck:
-      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-ppassword" ]
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1" ]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -61,7 +63,7 @@ services:
   kafka-ui:
     container_name: KAFKA-UI
     restart: unless-stopped
-    image: provectuslabs/kafka-ui:latest
+    image: ghcr.io/kafbat/kafka-ui:v1.5.1
     ports:
       - "8084:8080"
     depends_on:
@@ -95,17 +97,17 @@ services:
     volumes:
       - ./volume-data/mysql_keycloak_data:/var/lib/mysql
     environment:
-      MYSQL_ROOT_PASSWORD: root
+      MYSQL_ROOT_PASSWORD: ${KEYCLOAK_DB_ROOT_PASSWORD:?set in .env}
       MYSQL_DATABASE: keycloak
       MYSQL_USER: keycloak
-      MYSQL_PASSWORD: password
+      MYSQL_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set in .env}
     healthcheck:
-      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot" ]
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1" ]
       interval: 5s
       timeout: 5s
       retries: 20
 
-  # Identity provider that issues the JWT tokens: http://localhost:8091 (admin / admin)
+    # Identity provider that issues the JWT tokens: http://localhost:8091 (admin / KEYCLOAK_ADMIN_PASSWORD from .env)
   keycloak:
     container_name: keycloak
     image: quay.io/keycloak/keycloak:24.0.1
@@ -116,9 +118,11 @@ services:
       KC_DB: mysql
       KC_DB_URL: jdbc:mysql://keycloak-db:3306/keycloak
       KC_DB_USERNAME: keycloak
-      KC_DB_PASSWORD: password
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set in .env}
       KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: admin
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set in .env}
+      # The realm file reads this value when Keycloak imports it
+      TICKETING_CLIENT_SECRET: ${TICKETING_CLIENT_SECRET:?set in .env}
     ports:
       - "8091:8080"
     volumes:
@@ -130,7 +134,7 @@ services:
   # Monitoring tool for traces, metrics and logs: http://localhost:3000 (admin / admin)
   # Services send their data to port 4318
   lgtm:
-    image: grafana/otel-lgtm:latest
+    image: grafana/otel-lgtm:0.42.0
     container_name: lgtm
     restart: unless-stopped
     ports:
@@ -156,9 +160,17 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/ticketing
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/traces
       MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://lgtm:4318/v1/metrics
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
     depends_on:
       mysql:
         condition: service_healthy
+    healthcheck:
+      test: [ "CMD", "curl", "-fs", "http://localhost:8080/actuator/health/readiness" ]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
 
   booking-service:
     build:
@@ -175,13 +187,21 @@ services:
       INVENTORY_SERVICE_URL: http://inventory-service:8080/api/v1/inventory
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/traces
       MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://lgtm:4318/v1/metrics
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
     depends_on:
       mysql:
         condition: service_healthy
       kafka-broker:
         condition: service_started
       inventory-service:
-        condition: service_started
+        condition: service_healthy
+    healthcheck:
+      test: [ "CMD", "curl", "-fs", "http://localhost:8081/actuator/health/readiness" ]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
 
   order-service:
     build:
@@ -198,13 +218,21 @@ services:
       INVENTORY_SERVICE_URL: http://inventory-service:8080/api/v1/inventory
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/traces
       MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://lgtm:4318/v1/metrics
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
     depends_on:
       mysql:
         condition: service_healthy
       kafka-broker:
         condition: service_started
       inventory-service:
-        condition: service_started
+        condition: service_healthy
+    healthcheck:
+      test: [ "CMD", "curl", "-fs", "http://localhost:8082/actuator/health/readiness" ]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
 
   # Single entry point for clients: http://localhost:8090
   api-gateway:
@@ -224,9 +252,18 @@ services:
       # Inside Docker, Keycloak listens on 8080 (8091 is only the local port)
       KEYCLOAK_AUTH_JWK_SET_URI: http://keycloak:8080/realms/ticketing-security-realm/protocol/openid-connect/certs
     depends_on:
-      - keycloak
-      - booking-service
-      - inventory-service
+      keycloak:
+        condition: service_started
+      booking-service:
+        condition: service_healthy
+      inventory-service:
+        condition: service_healthy
+    healthcheck:
+      test: [ "CMD", "curl", "-fs", "http://localhost:8090/actuator/health/readiness" ]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
 
 volumes:
   db-data:
