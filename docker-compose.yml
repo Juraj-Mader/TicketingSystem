@@ -123,6 +123,8 @@ services:
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set in .env}
       # The realm file reads this value when Keycloak imports it
       TICKETING_CLIENT_SECRET: ${TICKETING_CLIENT_SECRET:?set in .env}
+      # Password of demo-user in the realm file
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?set in .env}
     ports:
       - "8091:8080"
     volumes:
