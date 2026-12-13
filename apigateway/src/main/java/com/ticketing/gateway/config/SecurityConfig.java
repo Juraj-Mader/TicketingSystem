@@ -1,12 +1,16 @@
 package com.ticketing.gateway.config;
 
+import com.ticketing.gateway.security.KeycloakRoleConverter;
+import com.ticketing.gateway.security.Role;
+import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.Customizer;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
@@ -21,13 +25,17 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
         return httpSecurity
-                .authorizeHttpRequests( authorizeRequests ->
-                        authorizeRequests
-                                .requestMatchers(excludedUrls)
-                                .permitAll()
-                                .anyRequest().authenticated())
-                .oauth2ResourceServer(oauth ->
-                        oauth.jwt(Customizer.withDefaults()))
+                .authorizeHttpRequests(auth -> auth
+                        // Internal forwards (circuit breaker fallback, error page): the original request was already checked
+                        .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
+                        .requestMatchers(excludedUrls).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/inventory/**").hasAnyRole(Role.USER.name(), Role.ADMIN.name())
+                        .requestMatchers(HttpMethod.POST, "/api/v1/booking/**").hasRole(Role.USER.name())
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/inventory/**").hasRole(Role.ADMIN.name())
+                        // Default deny: everything not allowed above is blocked
+                        .anyRequest().denyAll())
+                .oauth2ResourceServer(oauth -> oauth
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
                 .build();
     }
 
@@ -36,5 +44,12 @@ public class SecurityConfig {
         return NimbusJwtDecoder
                 .withJwkSetUri(jwkSetUri)
                 .build();
+    }
+
+    // Uses your converter from 2.2.2 to read the roles from the token
+    private JwtAuthenticationConverter jwtAuthenticationConverter() {
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(new KeycloakRoleConverter());
+        return converter;
     }
 }
