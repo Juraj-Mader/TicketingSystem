@@ -32,6 +32,8 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class BookingServiceTest {
 
+    private static final String KEYCLOAK_ID = "8f2b6c1e-4d3a-4b7e-9a51-2c6e0f9d7b13";
+
     @Mock
     private CustomerRepository customerRepository;
 
@@ -67,7 +69,7 @@ class BookingServiceTest {
     }
 
     private Customer customer() {
-        return new Customer(1L, "Jozko Mrkvicka", "jozko@example.com", "Bratislavova 12");
+        return new Customer(1L, "Jozko Mrkvicka", "jozko@example.com", "Bratislavova 12", KEYCLOAK_ID);
     }
 
     // tests

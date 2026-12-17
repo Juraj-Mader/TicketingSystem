@@ -1,5 +1,6 @@
 package com.ticketing.booking.entity;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -21,4 +22,7 @@ public class Customer {
     private String name;
     private String email;
     private String address;
+
+    @Column(name = "keycloak_id")
+    private String keycloakId;
 }
