@@ -158,8 +158,6 @@ services:
         MODULE: inventory-service
     container_name: inventory-service
     restart: unless-stopped
-    ports:
-      - "8080:8080"
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/ticketing
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/traces
@@ -183,8 +181,6 @@ services:
         MODULE: booking-service
     container_name: booking-service
     restart: unless-stopped
-    ports:
-      - "8081:8081"
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/ticketing
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka-broker:29092
@@ -215,8 +211,6 @@ services:
         MODULE: order-service
     container_name: order-service
     restart: unless-stopped
-    ports:
-      - "8082:8082"
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/ticketing
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka-broker:29092
