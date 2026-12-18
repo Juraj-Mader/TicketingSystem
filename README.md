@@ -9,23 +9,24 @@ with Testcontainers, and running the whole system with Docker Compose.
 ## How it works
 
 1. The client sends a booking request to the API gateway.
-2. The gateway checks the JWT and forwards the request to the booking service.
-3. The booking service checks the customer and asks the inventory service if there are enough tickets.
+2. The gateway checks the JWT (signature, issuer, audience, roles) and forwards the request to the booking service.
+3. The booking service checks the token again, finds the customer linked to the token's user and asks
+   the inventory service if there are enough tickets.
 4. If there are, it publishes a `BookingEvent` to the `booking-events` Kafka topic.
 5. The order service consumes the event and asks the inventory service to lower the event capacity.
 6. Only when the capacity update succeeds, the order service saves the order. If the event is sold
    out in the meantime, the order is rejected and nothing is saved.
 
 ```
-Client --> API Gateway :8090
+Client --> API Gateway :8090   (the only public entry point)
                |
        +-------+--------+
        v                v
- booking :8081 ---> inventory :8080
+    booking ------> inventory
        |                ^
        | Kafka          | REST
        v                |
- order :8082 -----------+
+     order -------------+
        |
        v
    MySQL :3306
@@ -33,12 +34,15 @@ Client --> API Gateway :8090
 
 ## Services
 
-| Service           | Port | Description                                              |
-|-------------------|------|----------------------------------------------------------|
-| apigateway        | 8090 | routing, JWT validation, circuit breaker, Swagger UI     |
-| inventory-service | 8080 | venues, events and remaining capacity                    |
-| booking-service   | 8081 | validates bookings and publishes events to Kafka         |
-| order-service     | 8082 | consumes booking events, updates inventory, saves orders |
+| Service           | Port            | Description                                                         |
+|-------------------|-----------------|---------------------------------------------------------------------|
+| apigateway        | 8090 (public)   | routing, JWT checks, role-based access, circuit breaker, Swagger UI |
+| inventory-service | 8080 (internal) | venues, events and remaining capacity                               |
+| booking-service   | 8081 (internal) | takes the customer from the JWT, checks tickets, publishes to Kafka |
+| order-service     | 8082 (internal) | consumes booking events, updates inventory, saves orders            |
+
+In Docker, only the gateway is reachable from outside. The services talk to each other on
+Docker's internal network.
 
 ## Tech stack
 
@@ -58,12 +62,12 @@ Client --> API Gateway :8090
 
 | Feature                  | How                                                                        |
 |--------------------------|----------------------------------------------------------------------------|
-| Single entry point       | Spring Cloud Gateway routes all requests on port 8090                      |
-| Security                 | every API request needs a JWT from Keycloak                                |
+| Single entry point       | only the gateway is reachable from outside; services run on Docker's internal network |
+| Security                 | JWT from Keycloak checked at the gateway and again in booking (issuer, audience); roles via a Role enum; default deny   |
 | Event-driven orders      | booking and order service communicate over Kafka                           |
 | No overbooking           | capacity is lowered with one atomic SQL update (`left_capacity >= n`)      |
 | Fault tolerance          | circuit breaker on the booking route with a fallback response              |
-| Clear error responses    | `ProblemDetail` JSON with a stable `code` from an `ErrorCode` enum         |                            |
+| Clear error responses    | `ProblemDetail` JSON with a stable `code` from an `ErrorCode` enum         |
 | Request validation       | `@Valid` with `@NotNull` and `@Positive` on the booking request            |
 | Database migrations      | Flyway creates the tables and inserts sample data on startup               |
 | API documentation        | Swagger UI per service and aggregated in the gateway                       |
@@ -123,7 +127,7 @@ Flyway inserts this data, so you can book tickets right away:
 |----------|----|-------------------------------------------------|
 | venue    | 1  | Stadion Tehelne Pole, Bratislava (22,500 seats) |
 | event    | 1  | BMTH Concert, 22,000 tickets, 99.99 per ticket  |
-| customer | 1  | Jozko Mrkvicka                                  |
+| customer | 1  | Jozko Mrkvicka, linked to the Keycloak user `demo-user` |
 
 ### Option 2: everything in Docker
 
@@ -133,57 +137,100 @@ Builds the four services from source and starts them together with the infrastru
 docker compose up -d --build
 ```
 
-The first build takes a few minutes. Stop the services in the IDE first, they use the same ports.
+The first build takes a few minutes. Stop the services in the IDE first.
+
+Only the gateway (8090) is published. To reach the services directly while debugging:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.debug-ports.yml up -d
+```
 
 ## Authentication
 
-Every request through the gateway needs a bearer token from Keycloak, except the Swagger UI and
-API docs.
+Every API request needs a bearer token from Keycloak. Only Swagger UI, the API docs and the
+health probes are public.
 
 - Keycloak admin console: http://localhost:8091 (user `admin`, password `KEYCLOAK_ADMIN_PASSWORD` from `.env`)
 - Realm: `ticketing-security-realm`
-- Grant type: Client Credentials
-- Client ID: `ticketing-client-id`
-- Client secret: `TICKETING_CLIENT_SECRET` from `.env`
 
-> Keycloak reads the realm file only on its first start and fills in `${TICKETING_CLIENT_SECRET}`
-> from `.env`. To change the secret or the Keycloak passwords later, run `docker compose down`,
-> delete `volume-data/mysql_keycloak_data` and start again.
+### Who can log in
 
-The realm is imported automatically on the first start of the Keycloak container. Keycloak stores
-its data in its own MySQL container, so the realm survives `docker compose down`.
+| Login                 | Who                               | Role    | Client                               |
+|-----------------------|-----------------------------------|---------|--------------------------------------|
+| `demo-user`           | a customer (linked to customer 1) | `user`  | `ticketing-web` (public, PKCE)       |
+| `ticketing-client-id` | a machine, e.g. a back-office job | `admin` | itself (client credentials + secret) |
 
-In Postman, use Authorization > OAuth 2.0 > Get New Access Token with:
+Passwords and the client secret are in `.env` (`DEMO_USER_PASSWORD`, `TICKETING_CLIENT_SECRET`).
 
-| Field          | Value                                                                              |
-|----------------|------------------------------------------------------------------------------------|
-| Grant type     | Client Credentials                                                                 |
-| Access token URL | `http://localhost:8091/realms/ticketing-security-realm/protocol/openid-connect/token` |
-| Client ID      | `ticketing-client-id`                                                              |
-| Client secret  | `TICKETING_CLIENT_SECRET` from `.env`                                              |
+### Access rules (checked by the gateway)
+
+| Request                    | Allowed for     |
+|----------------------------|-----------------|
+| `GET /api/v1/inventory/**` | `user`, `admin` |
+| `POST /api/v1/booking`     | `user`          |
+| `PUT /api/v1/inventory/**` | `admin`         |
+| anything else              | nobody (403)    |
+
+Tokens must be issued by this realm (`iss`) and meant for this API (`aud: ticketing-api`).
+A missing or invalid token returns 401; a valid token without the right role returns 403.
+
+### Get a token in Postman
+
+Authorization > OAuth 2.0 > Get New Access Token. As `demo-user`:
+
+| Field                 | Value                                                                                 |
+|-----------------------|---------------------------------------------------------------------------------------|
+| Grant type            | Authorization Code (With PKCE)                                                        |
+| Callback URL          | `https://oauth.pstmn.io/v1/callback` (tick "Authorize using browser")                 |
+| Auth URL              | `http://localhost:8091/realms/ticketing-security-realm/protocol/openid-connect/auth`  |
+| Access Token URL      | `http://localhost:8091/realms/ticketing-security-realm/protocol/openid-connect/token` |
+| Client ID             | `ticketing-web`                                                                       |
+| Code Challenge Method | SHA-256                                                                               |
+| Scope                 | `openid`                                                                              |
+
+Log in as `demo-user` with `DEMO_USER_PASSWORD` from `.env`.
+
+As the admin machine: Grant type `Client Credentials`, the same Access Token URL, Client ID
+`ticketing-client-id` and Client secret `TICKETING_CLIENT_SECRET` from `.env`.
+
+### Get tokens in PowerShell
+
+```powershell
+. .\scripts\dev-tokens.ps1
+```
+
+Reads `.env`, stores fresh tokens in `$user` and `$admin` and adds two helpers:
+`Test-Api GET http://localhost:8090/api/v1/inventory/events $user` prints the HTTP status, and
+`Show-Token $user` shows the token's issuer, audience and roles. Tokens expire after 5 minutes.
+
+> Keycloak reads the realm file only on its first start and fills in the `${...}` values from
+> `.env`. Its data lives in its own MySQL container, so it survives `docker compose down`. To change
+> the secret or passwords later, run `docker compose down`, delete `volume-data/mysql_keycloak_data`
+> and start again.
 
 ## API
 
 All requests go through the gateway on port 8090.
 
-| Method | Endpoint                                          | Description                    |
-|--------|---------------------------------------------------|--------------------------------|
-| GET    | `/api/v1/inventory/events`                        | list all events                |
-| GET    | `/api/v1/inventory/event/{eventId}`               | one event with capacity, price |
-| GET    | `/api/v1/inventory/venue/{venueId}`               | venue details                  |
-| PUT    | `/api/v1/inventory/event/{eventId}/capacity/{n}`  | lower the capacity by n        |
-| PUT    | `/api/v1/inventory/venue/{venueId}/capacity/{n}`  | set the venue capacity to n    |
-| POST   | `/api/v1/booking`                                 | create a booking               |
+| Method | Endpoint                                         | Description                    | Role        |
+|--------|--------------------------------------------------|--------------------------------|-------------|
+| GET    | `/api/v1/inventory/events`                       | list all events                | user, admin |
+| GET    | `/api/v1/inventory/event/{eventId}`              | one event with capacity, price | user, admin |
+| GET    | `/api/v1/inventory/venue/{venueId}`              | venue details                  | user, admin |
+| PUT    | `/api/v1/inventory/event/{eventId}/capacity/{n}` | lower the capacity by n        | admin       |
+| PUT    | `/api/v1/inventory/venue/{venueId}/capacity/{n}` | set the venue capacity to n    | admin       |
+| POST   | `/api/v1/booking`                                | create a booking               | user        |
 
 Example booking request:
 
 ```json
 {
-  "userId": 1,
   "eventId": 1,
   "ticketCount": 2
 }
 ```
+
+There is no `userId`: the booking service takes the customer from the token.
 
 ### Error responses
 
@@ -205,6 +252,7 @@ Example (shortened):
 |--------|------------------------------------------------------------|----------------------------------------------------------------------|
 | 400    | `VALIDATION_FAILED`                                        | invalid request, e.g. missing `eventId`, `ticketCount` ≤ 0 or capacity ≤ 0 |
 | 401    | –                                                          | missing or invalid JWT (gateway)                                     |
+| 403    | –                                                          | valid JWT without the required role (gateway)                        |
 | 404    | `CUSTOMER_NOT_FOUND`, `EVENT_NOT_FOUND`, `VENUE_NOT_FOUND` | customer, event or venue not found                                   |
 | 409    | `NOT_ENOUGH_TICKETS`, `CAPACITY_CONFLICT`                  | not enough tickets, or venue capacity smaller than one of its events |
 | 503    | `INVENTORY_UNAVAILABLE`                                    | inventory service not reachable                                      |
@@ -213,13 +261,12 @@ Example (shortened):
 
 ## API documentation
 
-| Swagger UI                  | URL                                   |
-|-----------------------------|---------------------------------------|
-| All services (via gateway)  | http://localhost:8090/swagger-ui.html |
-| Inventory service           | http://localhost:8080/swagger-ui.html |
-| Booking service             | http://localhost:8081/swagger-ui.html |
+| Swagger UI                 | URL                                   |
+|----------------------------|---------------------------------------|
+| All services (via gateway) | http://localhost:8090/swagger-ui.html |
 
-The gateway page has a dropdown in the top right corner to switch between services.
+The gateway page has a dropdown in the top right corner to switch between services. With the debug
+ports (see Option 2), each service also has its own Swagger UI on its port.
 
 ## Monitoring
 
@@ -229,7 +276,7 @@ Every service sends traces and metrics with OpenTelemetry to Grafana LGTM
 | URL                                             | Description                                                    |
 |-------------------------------------------------|----------------------------------------------------------------|
 | http://localhost:3000                           | Grafana (admin / admin): traces and metrics                    |
-| http://localhost:8080/actuator/health/readiness | readiness of a service (also on 8081, 8082, 8090), used by Docker |
+| http://localhost:8090/actuator/health/readiness | gateway readiness; Docker checks each service the same way inside its container |
 | http://localhost:8090/actuator/health           | gateway health incl. circuit breaker state (needs a JWT)       |
 
 The circuit breaker appears in the health response after the first request to the booking route.
@@ -257,7 +304,9 @@ How the trace ID travels between services:
 |-------------|-------------------|-------------------------------------------------------------|--------------|
 | Unit        | inventory, booking, order | service logic with JUnit 5 and Mockito                     | no           |
 | Integration | inventory         | real MySQL via Testcontainers, Flyway migrations, queries   | yes          |
-| Controller  | booking           | HTTP status codes, JSON, validation with `@WebMvcTest`      | no           |
+| Controller  | booking           | HTTP status codes, JSON, validation, 401 without a token    | no           |
+| Unit        | gateway           | `Role` enum and the Keycloak role converter                  | no           |
+| Security    | gateway           | every access rule (401 / 403) with fake tokens               | no           |
 
 The integration tests also run 30 bookings in parallel against the same event to check that
 the capacity update never oversells.
@@ -297,6 +346,12 @@ Windows (PowerShell):
   tickets are subtracted without an order. A Saga or Outbox pattern would solve this.
 - **Tracing samples 100% of requests:** fine for local development. In production you would
     sample a smaller share to keep the trace storage cost down.
+- **Password login enabled for testing:** `ticketing-web` also accepts username and password
+    directly (Direct Access Grants), so scripts can get tokens. Real apps should only use
+    Authorization Code with PKCE.
+- **Service-to-service calls are not authenticated:** order-service calls inventory without a
+  token; inventory relies on being reachable only inside Docker's network. The next step would be
+  client-credentials tokens between services or mTLS.
 
 ## Roadmap
 
@@ -312,3 +367,4 @@ Windows (PowerShell):
 - [x] Distributed tracing and metrics with OpenTelemetry and Grafana
 - [x] Credentials moved to `.env`, non-root database user, rotated client secret
 - [x] Production foundations: health checks, non-root containers, HTTP timeouts, pinned images, `ErrorCode` enum
+- [x] Role-based access with a `Role` enum, customer taken from the JWT, issuer and audience checks, services reachable only through the gateway
