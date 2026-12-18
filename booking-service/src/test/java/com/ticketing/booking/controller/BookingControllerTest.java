@@ -19,6 +19,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import java.math.BigDecimal;
 
+import static org.mockito.ArgumentMatchers.eq;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -34,7 +35,7 @@ class BookingControllerTest {
     private static final String URL = "/api/v1/booking";
     private static final String KEYCLOAK_ID = "8f2b6c1e-4d3a-4b7e-9a51-2c6e0f9d7b13";
     private static final String VALID_BODY = """
-            { "userId": 1, "eventId": 1, "ticketCount": 2 }
+            { "eventId": 1, "ticketCount": 2 }
             """;
 
     @Autowired
@@ -54,7 +55,7 @@ class BookingControllerTest {
 
     @Test
     void createBooking_validRequest_returns200WithTotalPrice() throws Exception {
-        when(bookingService.createBooking(any(BookingRequest.class))).thenReturn(
+        when(bookingService.createBooking(eq(KEYCLOAK_ID), any(BookingRequest.class))).thenReturn(
                 BookingResponse.builder()
                         .userId(1L).eventId(1L).ticketCount(2L)
                         .totalPrice(new BigDecimal("199.98"))
@@ -69,7 +70,7 @@ class BookingControllerTest {
     @Test
     void createBooking_negativeTickets_returns400WithFieldError() throws Exception {
         String body = """
-                { "userId": 1, "eventId": 1, "ticketCount": -5 }
+                { "eventId": 1, "ticketCount": -5 }
                 """;
 
         mockMvc.perform(post(URL).with(demoUser()).contentType(MediaType.APPLICATION_JSON).content(body))
@@ -82,7 +83,7 @@ class BookingControllerTest {
 
     @Test
     void createBooking_customerMissing_returns404() throws Exception {
-        when(bookingService.createBooking(any(BookingRequest.class)))
+        when(bookingService.createBooking(eq(KEYCLOAK_ID), any(BookingRequest.class)))
                 .thenThrow(new ResourceNotFoundException(ErrorCode.CUSTOMER_NOT_FOUND, "Customer not found: 1"));
 
         mockMvc.perform(post(URL).with(demoUser()).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
@@ -93,7 +94,7 @@ class BookingControllerTest {
 
     @Test
     void createBooking_notEnoughTickets_returns409() throws Exception {
-        when(bookingService.createBooking(any(BookingRequest.class)))
+        when(bookingService.createBooking(eq(KEYCLOAK_ID), any(BookingRequest.class)))
                 .thenThrow(new NotEnoughTicketsException("Not enough tickets"));
 
         mockMvc.perform(post(URL).with(demoUser()).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
@@ -111,7 +112,7 @@ class BookingControllerTest {
 
     @Test
     void createBooking_inventoryDown_returns503() throws Exception {
-        when(bookingService.createBooking(any(BookingRequest.class)))
+        when(bookingService.createBooking(eq(KEYCLOAK_ID), any(BookingRequest.class)))
                 .thenThrow(new ResourceAccessException("Connection refused"));
 
         mockMvc.perform(post(URL).with(demoUser()).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
