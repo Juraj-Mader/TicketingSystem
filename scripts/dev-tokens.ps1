@@ -27,7 +27,7 @@ function Show-Token($t) {
     $p = $t.Split('.')[1].Replace('-','+').Replace('_','/')
     while ($p.Length % 4) { $p += '=' }
     [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($p)) | ConvertFrom-Json |
-        Select-Object sub, aud, preferred_username, @{ n = 'roles'; e = { $_.realm_access.roles -join ', ' } }
+        Select-Object iss, sub, aud, preferred_username, @{ n = 'roles'; e = { $_.realm_access.roles -join ', ' } }
 }
 
 Write-Host "Ready: `$user (demo-user) and `$admin (machine). Tokens expire after 5 minutes, so run this again then."

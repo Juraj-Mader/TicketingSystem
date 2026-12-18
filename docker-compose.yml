@@ -125,6 +125,8 @@ services:
       TICKETING_CLIENT_SECRET: ${TICKETING_CLIENT_SECRET:?set in .env}
       # Password of demo-user in the realm file
       DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?set in .env}
+      # One fixed public address, so every token says "iss": "http://localhost:8091/realms/..."
+      KC_HOSTNAME_URL: http://localhost:8091
     ports:
       - "8091:8080"
     volumes:
