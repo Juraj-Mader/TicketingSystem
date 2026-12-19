@@ -84,6 +84,18 @@
         "clientRole": false,
         "containerId": "3fd07843-8e33-4f98-80ff-1b9469e40d5c",
         "attributes": {}
+      },
+      {
+        "name": "user",
+        "description": "Customer: can view events and book tickets",
+        "composite": false,
+        "clientRole": false
+      },
+      {
+        "name": "admin",
+        "description": "Operations: can change event and venue capacity",
+        "composite": false,
+        "clientRole": false
       }
     ],
     "client": {
@@ -467,10 +479,32 @@
       "disableableCredentialTypes": [],
       "requiredActions": [],
       "realmRoles": [
-        "default-roles-ticketing-security-realm"
+        "default-roles-ticketing-security-realm",
+        "admin"
       ],
       "notBefore": 0,
       "groups": []
+    },
+    {
+      "id": "8f2b6c1e-4d3a-4b7e-9a51-2c6e0f9d7b13",
+      "username": "demo-user",
+      "email": "demo-user@example.com",
+      "emailVerified": true,
+      "firstName": "Jozko",
+      "lastName": "Mrkvicka",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "requiredActions": [],
+      "realmRoles": [
+        "default-roles-ticketing-security-realm",
+        "user"
+      ]
     }
   ],
   "scopeMappings": [
@@ -855,6 +889,18 @@
             "claim.name": "client_id",
             "jsonType.label": "String"
           }
+        },
+        {
+          "name": "ticketing-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "ticketing-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
         }
       ],
       "defaultClientScopes": [
@@ -869,6 +915,47 @@
         "phone",
         "offline_access",
         "microprofile-jwt"
+      ]
+    },
+    {
+      "clientId": "ticketing-web",
+      "name": "Ticketing users (Postman, web app)",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "implicitFlowEnabled": false,
+      "redirectUris": [
+        "https://oauth.pstmn.io/v1/callback"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "protocol": "openid-connect",
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "ticketing-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "ticketing-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ],
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email"
       ]
     }
   ],

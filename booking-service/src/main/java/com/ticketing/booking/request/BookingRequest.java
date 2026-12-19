@@ -13,9 +13,6 @@ import lombok.NoArgsConstructor;
 @Builder
 public class BookingRequest {
 
-    @NotNull(message = "userId is required")
-    private Long userId;
-
     @NotNull(message = "eventId is required")
     private Long eventId;
 

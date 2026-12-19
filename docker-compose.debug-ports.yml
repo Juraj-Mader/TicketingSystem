@@ -1,0 +1,12 @@
+# Opt-in for local debugging only: publishes the internal services' ports again.
+# Use: docker compose -f docker-compose.yml -f docker-compose.debug-ports.yml up -d
+services:
+  inventory-service:
+    ports:
+      - "8080:8080"
+  booking-service:
+    ports:
+      - "8081:8081"
+  order-service:
+    ports:
+      - "8082:8082"

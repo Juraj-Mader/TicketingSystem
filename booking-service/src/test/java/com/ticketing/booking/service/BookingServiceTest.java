@@ -32,6 +32,8 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class BookingServiceTest {
 
+    private static final String KEYCLOAK_ID = "8f2b6c1e-4d3a-4b7e-9a51-2c6e0f9d7b13";
+
     @Mock
     private CustomerRepository customerRepository;
 
@@ -49,9 +51,8 @@ class BookingServiceTest {
 
     // helpers
 
-    private BookingRequest request(long userId, long eventId, long ticketCount) {
+    private BookingRequest request(long eventId, long ticketCount) {
         return BookingRequest.builder()
-                .userId(userId)
                 .eventId(eventId)
                 .ticketCount(ticketCount)
                 .build();
@@ -67,7 +68,7 @@ class BookingServiceTest {
     }
 
     private Customer customer() {
-        return new Customer(1L, "Jozko Mrkvicka", "jozko@example.com", "Bratislavova 12");
+        return new Customer(1L, "Jozko Mrkvicka", "jozko@example.com", "Bratislavova 12", KEYCLOAK_ID);
     }
 
     // tests
@@ -75,11 +76,11 @@ class BookingServiceTest {
     @Test
     void createBooking_validRequest_sendsEventAndReturnsResponse() {
         // given
-        when(customerRepository.findById(1L)).thenReturn(Optional.of(customer()));
+        when(customerRepository.findByKeycloakId(KEYCLOAK_ID)).thenReturn(Optional.of(customer()));
         when(inventoryServiceClient.getInventory(1L)).thenReturn(inventory(100, "99.99"));
 
         // when
-        BookingResponse response = bookingService.createBooking(request(1, 1, 2));
+        BookingResponse response = bookingService.createBooking(KEYCLOAK_ID, request(1, 2));
 
         // then: the event sent to Kafka is correct
         verify(kafkaTemplate).send(eq("booking-events"), bookingEventCaptor.capture());
@@ -95,32 +96,33 @@ class BookingServiceTest {
 
     @Test
     void createBooking_exactlyEnoughTickets_succeeds() {
-        when(customerRepository.findById(1L)).thenReturn(Optional.of(customer()));
+        when(customerRepository.findByKeycloakId(KEYCLOAK_ID)).thenReturn(Optional.of(customer()));
         when(inventoryServiceClient.getInventory(1L)).thenReturn(inventory(2, "10.00"));
 
-        BookingResponse response = bookingService.createBooking(request(1, 1, 2));
+        BookingResponse response = bookingService.createBooking(KEYCLOAK_ID, request(1, 2));
 
         assertThat(response.getTicketCount()).isEqualTo(2L);
     }
 
     @Test
-    void createBooking_customerMissing_throwsNotFound() {
-        when(customerRepository.findById(99L)).thenReturn(Optional.empty());
+    void createBooking_noCustomerForAccount_throwsNotFound() {
+        when(customerRepository.findByKeycloakId("unknown-id")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> bookingService.createBooking(request(99, 1, 2)))
+        assertThatThrownBy(() -> bookingService.createBooking("unknown-id", request(1, 2)))
                 .isInstanceOf(ResourceNotFoundException.class)
-                .hasMessage("Customer not found: 99");
+                .hasMessage("No customer linked to account: unknown-id")
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CUSTOMER_NOT_FOUND);
 
         verifyNoInteractions(inventoryServiceClient, kafkaTemplate);
     }
 
     @Test
     void createBooking_eventMissing_throwsNotFound() {
-        when(customerRepository.findById(1L)).thenReturn(Optional.of(customer()));
+        when(customerRepository.findByKeycloakId(KEYCLOAK_ID)).thenReturn(Optional.of(customer()));
         when(inventoryServiceClient.getInventory(99L))
                 .thenThrow(new ResourceNotFoundException(ErrorCode.EVENT_NOT_FOUND, "Event not found: 99"));
 
-        assertThatThrownBy(() -> bookingService.createBooking(request(1, 99, 2)))
+        assertThatThrownBy(() -> bookingService.createBooking(KEYCLOAK_ID, request(99, 2)))
                 .isInstanceOf(ResourceNotFoundException.class);
 
         verifyNoInteractions(kafkaTemplate);
@@ -128,10 +130,10 @@ class BookingServiceTest {
 
     @Test
     void createBooking_notEnoughTickets_throwsConflict() {
-        when(customerRepository.findById(1L)).thenReturn(Optional.of(customer()));
+        when(customerRepository.findByKeycloakId(KEYCLOAK_ID)).thenReturn(Optional.of(customer()));
         when(inventoryServiceClient.getInventory(1L)).thenReturn(inventory(1, "99.99"));
 
-        assertThatThrownBy(() -> bookingService.createBooking(request(1, 1, 2)))
+        assertThatThrownBy(() -> bookingService.createBooking(KEYCLOAK_ID, request(1, 2)))
                 .isInstanceOf(NotEnoughTicketsException.class)
                 .hasMessageContaining("requested 2, available 1");
 

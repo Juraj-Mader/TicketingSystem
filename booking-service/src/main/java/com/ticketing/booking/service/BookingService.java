@@ -33,9 +33,9 @@ public class BookingService {
         this.inventoryServiceClient = inventoryServiceClient;
         this.kafkaTemplate = kafkaTemplate;
     }
-    public BookingResponse createBooking(final BookingRequest request) {
-        Customer customer = customerRepository.findById(request.getUserId())
-                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.CUSTOMER_NOT_FOUND, "Customer not found: " + request.getUserId()));
+    public BookingResponse createBooking(final String keycloakId, final BookingRequest request) {
+        Customer customer = customerRepository.findByKeycloakId(keycloakId)
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.CUSTOMER_NOT_FOUND, "No customer linked to account: " + keycloakId));
 
         final EventInventoryResponse inventoryResponse =
                 inventoryServiceClient.getInventory(request.getEventId());

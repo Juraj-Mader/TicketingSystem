@@ -37,18 +37,14 @@ spring:
                 - Path=/api/v1/inventory/**
 
   # ---------- Security (Keycloak) ----------
+  # Only accept tokens issued by our realm ("iss") and meant for our API ("aud")
   security:
     oauth2:
       resourceserver:
         jwt:
           issuer-uri: http://localhost:8091/realms/ticketing-security-realm
-
-# Custom property: only used if read in code via @Value("${keycloak.auth.jwk.set.uri}")
-keycloak:
-  auth:
-    jwk:
-      set:
-        uri: http://localhost:8091/realms/ticketing-security-realm/protocol/openid-connect/certs
+          jwk-set-uri: http://localhost:8091/realms/ticketing-security-realm/protocol/openid-connect/certs
+          audiences: ticketing-api
 
 # ---------- Actuator (monitoring endpoints) ----------
 management:

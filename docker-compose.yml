@@ -123,6 +123,10 @@ services:
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set in .env}
       # The realm file reads this value when Keycloak imports it
       TICKETING_CLIENT_SECRET: ${TICKETING_CLIENT_SECRET:?set in .env}
+      # Password of demo-user in the realm file
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?set in .env}
+      # One fixed public address, so every token says "iss": "http://localhost:8091/realms/..."
+      KC_HOSTNAME_URL: http://localhost:8091
     ports:
       - "8091:8080"
     volumes:
@@ -154,8 +158,6 @@ services:
         MODULE: inventory-service
     container_name: inventory-service
     restart: unless-stopped
-    ports:
-      - "8080:8080"
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/ticketing
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/traces
@@ -179,8 +181,6 @@ services:
         MODULE: booking-service
     container_name: booking-service
     restart: unless-stopped
-    ports:
-      - "8081:8081"
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/ticketing
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka-broker:29092
@@ -189,6 +189,7 @@ services:
       MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://lgtm:4318/v1/metrics
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/ticketing-security-realm/protocol/openid-connect/certs
     depends_on:
       mysql:
         condition: service_healthy
@@ -210,8 +211,6 @@ services:
         MODULE: order-service
     container_name: order-service
     restart: unless-stopped
-    ports:
-      - "8082:8082"
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/ticketing
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka-broker:29092
@@ -250,7 +249,7 @@ services:
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/traces
       MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://lgtm:4318/v1/metrics
       # Inside Docker, Keycloak listens on 8080 (8091 is only the local port)
-      KEYCLOAK_AUTH_JWK_SET_URI: http://keycloak:8080/realms/ticketing-security-realm/protocol/openid-connect/certs
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/ticketing-security-realm/protocol/openid-connect/certs
     depends_on:
       keycloak:
         condition: service_started
