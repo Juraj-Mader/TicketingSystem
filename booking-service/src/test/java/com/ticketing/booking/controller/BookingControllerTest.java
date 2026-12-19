@@ -82,6 +82,20 @@ class BookingControllerTest {
     }
 
     @Test
+    void createBooking_tooManyTickets_returns400WithFieldError() throws Exception {
+        String body = """
+            { "eventId": 1, "ticketCount": 11 }
+            """;
+
+        mockMvc.perform(post(URL).with(demoUser()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.ticketCount").value("ticketCount must be at most 10"))
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+        verifyNoInteractions(bookingService);
+    }
+
+    @Test
     void createBooking_customerMissing_returns404() throws Exception {
         when(bookingService.createBooking(eq(KEYCLOAK_ID), any(BookingRequest.class)))
                 .thenThrow(new ResourceNotFoundException(ErrorCode.CUSTOMER_NOT_FOUND, "Customer not found: 1"));
