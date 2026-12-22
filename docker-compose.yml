@@ -92,7 +92,7 @@ services:
   # Separate database for Keycloak (users, clients, realm settings)
   keycloak-db:
     container_name: keycloak-mysql
-    image: mysql:8.3.0
+    image: mysql:8.4.13
     restart: unless-stopped
     volumes:
       - ./volume-data/mysql_keycloak_data:/var/lib/mysql
@@ -110,7 +110,7 @@ services:
     # Identity provider that issues the JWT tokens: http://localhost:8091 (admin / KEYCLOAK_ADMIN_PASSWORD from .env)
   keycloak:
     container_name: keycloak
-    image: quay.io/keycloak/keycloak:24.0.1
+    image: quay.io/keycloak/keycloak:26.8.4
     # --import-realm loads the realm from docker/keycloak/realms on the first start
     command: [ "start-dev", "--import-realm" ]
     restart: unless-stopped
@@ -119,14 +119,14 @@ services:
       KC_DB_URL: jdbc:mysql://keycloak-db:3306/keycloak
       KC_DB_USERNAME: keycloak
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set in .env}
-      KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set in .env}
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set in .env}
       # The realm file reads this value when Keycloak imports it
       TICKETING_CLIENT_SECRET: ${TICKETING_CLIENT_SECRET:?set in .env}
       # Password of demo-user in the realm file
       DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?set in .env}
       # One fixed public address, so every token says "iss": "http://localhost:8091/realms/..."
-      KC_HOSTNAME_URL: http://localhost:8091
+      KC_HOSTNAME: http://localhost:8091
     ports:
       - "8091:8080"
     volumes:
