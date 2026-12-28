@@ -14,18 +14,7 @@ spring:
     name: api-gateway
 
   # ---------- Routing ----------
-  cloud:
-    gateway:
-      server:
-        webmvc:
-          routes:
-            # Booking service: see BookingRouteConfig (rate limiting needs the Java DSL)
-
-            # Inventory service: plain forwarding
-            - id: inventory-service
-              uri: ${INVENTORY_SERVICE_URL:http://localhost:8080}
-              predicates:
-                - Path=/api/v1/inventory/**
+  # The routes are in Java (BookingRouteConfig, InventoryRouteConfig): rate limits need the Java DSL
 
   # ---------- Security (Keycloak) ----------
   # Only accept tokens issued by our realm ("iss") and meant for our API ("aud")
@@ -114,3 +103,11 @@ ticketing:
     booking:
       capacity: 5     # Bookings per user...
       period: 1m      # ...per minute (refills gradually: 1 token every 12 s)
+    booking-reads:    # GET /api/v1/booking/** (status, "my tickets"): its own bucket per user
+      capacity: 60
+      period: 1m
+    catalogue:        # GET /api/v1/inventory/** is public, so it is limited per client IP
+      capacity: 60
+      period: 1m
+      # Use X-Forwarded-For (its last entry) only behind a proxy you trust: anyone can send the header
+      trust-forwarded-for: false
