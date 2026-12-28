@@ -24,9 +24,10 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         // The catalogue is public: the website shows it without sign-in
                         .requestMatchers(HttpMethod.GET, "/api/v1/inventory/**").permitAll()
-                        // order-service reserves tickets here; admins may adjust it from the back office
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/inventory/event/*/capacity/*")
-                                .hasAnyRole(Role.ADMIN.name(), Role.SERVICE.name())
+                        // Only order-service reserves tickets (the gateway never forwards this path)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/inventory/event/*/reservations").hasRole(Role.SERVICE.name())
+                        // Capacity changes are back-office work
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/inventory/event/*/capacity/*").hasRole(Role.ADMIN.name())
                         .requestMatchers(HttpMethod.PUT, "/api/v1/inventory/venue/*/capacity/*").hasRole(Role.ADMIN.name())
                         // Default deny: everything not allowed above is blocked
                         .anyRequest().denyAll())
