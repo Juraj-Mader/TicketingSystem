@@ -24,11 +24,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class DatabaseOwnershipTest {
 
     private static final String INVENTORY_PASSWORD = "inventoryTest1";
+    // Quote, backslash, space and dollar: the init script must escape these, not break on them
+    private static final String BOOKING_PASSWORD = "it's a \\back$lash";
 
     @Container
     static MySQLContainer mysql = new MySQLContainer("mysql:8.4.13")
             .withEnv("INVENTORY_DB_PASSWORD", INVENTORY_PASSWORD)
-            .withEnv("BOOKING_DB_PASSWORD", "bookingTest1")
+            .withEnv("BOOKING_DB_PASSWORD", BOOKING_PASSWORD)
             .withEnv("ORDER_DB_PASSWORD", "orderTest1")
             .withCopyFileToContainer(
                     MountableFile.forHostPath(Path.of("..", "docker", "mysql", "init", "01-schemas.sh")),
@@ -40,6 +42,15 @@ class DatabaseOwnershipTest {
              Statement statement = connection.createStatement()) {
             statement.execute("CREATE TABLE inventory.ownership_check (id INT)");
             statement.execute("DROP TABLE inventory.ownership_check");
+        }
+    }
+
+    @Test
+    void bookingUser_withSpecialCharactersInPassword_canLogIn() throws SQLException {
+        try (Connection connection = connect("booking", "booking_svc", BOOKING_PASSWORD);
+             Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE booking.password_check (id INT)");
+            statement.execute("DROP TABLE booking.password_check");
         }
     }
 
