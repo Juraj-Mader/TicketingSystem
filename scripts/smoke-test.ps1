@@ -1,13 +1,16 @@
-# Smoke test for the running stack (docker compose up -d --build first). Run:  .\scripts\smoke-test.ps1
+# Smoke test for the running stack (docker compose up -d --build first). Run:
+#   powershell -ExecutionPolicy Bypass -File .\scripts\smoke-test.ps1
 # Prints PASS/FAIL per check and exits 0 only if every check passed. Reads passwords from .env, never prints them.
 param(
     [string]$GatewayUrl = "http://localhost:8090",
     [string]$KeycloakUrl = "http://localhost:8091",
+    [string]$Realm = "ticketing-security-realm",
     [switch]$SkipWait   # skip the 60 s wait that refills the booking rate limit
 )
 
 $ErrorActionPreference = "Stop"
-$realm = "ticketing-security-realm"
+$startedAt = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")   # only log lines from this run count
+$composeFile = Join-Path $PSScriptRoot "..\docker-compose.yml"
 $script:failed = 0
 
 function Get-Config {
@@ -81,7 +84,13 @@ $config = Get-Config
 
 Test-Step "keycloak realm hardened" {
     $kcAdmin = Get-KeycloakAdminToken $config
-    $r = Invoke-RestMethod -Uri "$KeycloakUrl/admin/realms/$realm" -Headers @{ Authorization = "Bearer $kcAdmin" }
+    $found = Invoke-Api GET "$KeycloakUrl/admin/realms/$realm" $kcAdmin
+    if ($found.Status -eq 404) {
+        Assert-Check "keycloak realm hardened" $false ("realm '$realm' is missing: the import probably failed. Check " +
+            "'docker compose logs keycloak' and that DEMO_USER_PASSWORD in .env has 12+ characters")
+        return
+    }
+    $r = $found.Json
     $ok = $r.bruteForceProtected -eq $true -and $r.failureFactor -eq 5 -and "$($r.passwordPolicy)" -like "*length(12)*"
     Assert-Check "keycloak realm hardened" $ok ("realm was imported before the hardening: run docker compose down, " +
         "delete volume-data/mysql_keycloak_data, start again")
@@ -141,7 +150,10 @@ Test-Step "admin cannot book" {
 }
 
 Test-Step "security log written" {
-    $log = (docker compose logs --since 5m api-gateway 2>$null) -join "`n"
+    # Docker writes warnings to stderr, which PowerShell 5.1 would turn into an error under "Stop"
+    $ErrorActionPreference = "Continue"
+    $log = (docker compose -f $composeFile logs --since $startedAt api-gateway 2>$null) -join "`n"
+    $ErrorActionPreference = "Stop"
     $has401 = $log -match "SECURITY.*status=401"
     $has403 = $log -match "SECURITY.*status=403"
     Assert-Check "security log written" ($has401 -and $has403) "401 line: $has401, 403 line: $has403"
@@ -154,6 +166,7 @@ Test-Step "capacity decreased" {
         if ($after -eq $capacityBefore - 5) { break }
         Start-Sleep -Seconds 1
     }
+    Write-Host "     capacity of event 1: $capacityBefore -> $after"
     Assert-Check "capacity decreased" ($after -eq $capacityBefore - 5) "before $capacityBefore, after $after (expected 5 lower)"
 }
 
