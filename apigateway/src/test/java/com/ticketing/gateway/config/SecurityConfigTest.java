@@ -33,6 +33,7 @@ class SecurityConfigTest {
     private static final String EVENTS = "/api/v1/inventory/events";
     private static final String VENUE_CAPACITY = "/api/v1/inventory/venue/1/capacity/22500";
     private static final String BOOKING = "/api/v1/booking";
+    private static final String RESERVATIONS = "/api/v1/inventory/event/1/reservations";
 
     @Autowired
     private MockMvc mockMvc;
@@ -41,9 +42,31 @@ class SecurityConfigTest {
     @MockitoBean
     private JwtDecoder jwtDecoder;
 
+    // The catalogue is public: the website shows events without sign-in
     @Test
-    void noToken_viewEvents_returns401() throws Exception {
-        mockMvc.perform(get(EVENTS)).andExpect(status().isUnauthorized());
+    void noToken_viewEvents_isAllowed() throws Exception {
+        mockMvc.perform(get(EVENTS)).andExpect(allowed());
+        mockMvc.perform(get("/api/v1/inventory/event/1")).andExpect(allowed());
+    }
+
+    @Test
+    void noToken_bookingStatus_returns401() throws Exception {
+        mockMvc.perform(get(BOOKING + "/42")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void user_canReadBookings() throws Exception {
+        mockMvc.perform(get(BOOKING).with(tokenWithRoles("user"))).andExpect(allowed());
+        mockMvc.perform(get(BOOKING + "/42").with(tokenWithRoles("user"))).andExpect(allowed());
+    }
+
+    // Reservations are internal (order-service calls inventory directly): never through the gateway
+    @Test
+    void reservations_areDeniedForEveryone() throws Exception {
+        mockMvc.perform(get(RESERVATIONS)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(RESERVATIONS).with(tokenWithRoles("admin", "user"))).andExpect(status().isForbidden());
+        mockMvc.perform(post(RESERVATIONS).with(tokenWithRoles("admin", "user"))).andExpect(status().isForbidden());
+        mockMvc.perform(get(RESERVATIONS + "/7").with(tokenWithRoles("admin"))).andExpect(status().isForbidden());
     }
 
     @Test
@@ -70,7 +93,7 @@ class SecurityConfigTest {
 
     @Test
     void unknownRolesOnly_areDenied() throws Exception {
-        mockMvc.perform(get(EVENTS).with(tokenWithRoles("offline_access"))).andExpect(status().isForbidden());
+        mockMvc.perform(post(BOOKING).with(tokenWithRoles("offline_access"))).andExpect(status().isForbidden());
     }
 
     @Test

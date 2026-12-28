@@ -8,13 +8,21 @@ Get-Content (Join-Path $PSScriptRoot "..\.env") |
 
 $kc = "http://localhost:8091/realms/ticketing-security-realm/protocol/openid-connect/token"
 
+# demo-user via the scripts-only client ticketing-e2e (the browser client ticketing-web has no password login)
 $user = (Invoke-RestMethod -Method Post -Uri $kc -Body @{
-    grant_type = "password"; client_id = "ticketing-web"
+    grant_type = "password"; client_id = "ticketing-e2e"; client_secret = $config.TICKETING_E2E_CLIENT_SECRET
     username = "demo-user"; password = $config.DEMO_USER_PASSWORD }).access_token
 
 $admin = (Invoke-RestMethod -Method Post -Uri $kc -Body @{
     grant_type = "client_credentials"; client_id = "ticketing-client-id"
     client_secret = $config.TICKETING_CLIENT_SECRET }).access_token
+
+# order-service's own token, for calling inventory directly (e.g. inventory run from the IDE on :8080)
+function Get-ServiceToken {
+    (Invoke-RestMethod -Method Post -Uri $kc -Body @{
+        grant_type = "client_credentials"; client_id = "order-service"
+        client_secret = $config.ORDER_SERVICE_CLIENT_SECRET }).access_token
+}
 
 function Test-Api($method, $url, $token, $body) {
     $headers = @{}
@@ -30,4 +38,4 @@ function Show-Token($t) {
         Select-Object iss, sub, aud, preferred_username, @{ n = 'roles'; e = { $_.realm_access.roles -join ', ' } }
 }
 
-Write-Host "Ready: `$user (demo-user) and `$admin (machine). Tokens expire after 5 minutes, so run this again then."
+Write-Host "Ready: `$user (demo-user) and `$admin (machine); Get-ServiceToken gives order-service's token. Tokens expire after 5 minutes, so run this again then."

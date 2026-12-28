@@ -10,12 +10,14 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -59,15 +61,31 @@ class BookingRateLimitTest {
                 .andExpect(result -> assertThat(result.getResponse().getStatus()).isNotEqualTo(429));
     }
 
+    // Reading your bookings has its own, larger bucket: hitting the booking limit must not hide your status
+    @Test
+    void bookingReads_haveTheirOwnBucket() throws Exception {
+        mockMvc.perform(booking("user-d"));
+        mockMvc.perform(booking("user-d"));
+        mockMvc.perform(booking("user-d")).andExpect(status().isTooManyRequests());
+
+        // Allowed and not limited (no route target in this test, so it ends in the fallback)
+        mockMvc.perform(get("/api/v1/booking").with(userToken("user-d")))
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isNotIn(401, 403, 429));
+    }
+
     // Each test uses its own user ids: the buckets live as long as the Spring context, which tests share
     private static RequestBuilder booking(String userId) {
         return post("/api/v1/booking")
-                .with(jwt()
-                        .jwt(token -> token.subject(userId).claim("realm_access", Map.of("roles", List.of("user"))))
-                        .authorities(new KeycloakRoleConverter()))
+                .with(userToken(userId))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         { "eventId": 1, "ticketCount": 1 }
                         """);
+    }
+
+    private static RequestPostProcessor userToken(String userId) {
+        return jwt()
+                .jwt(token -> token.subject(userId).claim("realm_access", Map.of("roles", List.of("user"))))
+                .authorities(new KeycloakRoleConverter());
     }
 }

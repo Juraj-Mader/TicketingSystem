@@ -12,6 +12,10 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.web.util.UrlPathHelper;
+
+import java.util.Arrays;
 
 @Configuration
 public class SecurityConfig {
@@ -26,9 +30,13 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Internal forwards (circuit breaker fallback, error page): the original request was already checked
                         .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
+                        // Reservations are internal (order-service calls inventory directly): never through the gateway
+                        .requestMatchers(reservations()).denyAll()
                         .requestMatchers(excludedUrls).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/inventory/**").hasAnyRole(Role.USER.name(), Role.ADMIN.name())
+                        // The catalogue is public (the website shows it without sign-in), limited per IP in InventoryRouteConfig
+                        .requestMatchers(HttpMethod.GET, "/api/v1/inventory/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/booking/**").hasRole(Role.USER.name())
+                        .requestMatchers(HttpMethod.GET, "/api/v1/booking/**").hasRole(Role.USER.name())
                         .requestMatchers(HttpMethod.PUT, "/api/v1/inventory/**").hasRole(Role.ADMIN.name())
                         // Default deny: everything not allowed above is blocked
                         .anyRequest().denyAll())
@@ -43,6 +51,12 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(csrf -> csrf.disable())
                 .build();
+    }
+
+    // Any path with a "reservations" segment, compared after decoding (so %72eservations counts too)
+    private static RequestMatcher reservations() {
+        UrlPathHelper paths = new UrlPathHelper();
+        return request -> Arrays.asList(paths.getPathWithinApplication(request).split("/")).contains("reservations");
     }
 
     // Uses your converter from 2.2.2 to read the roles from the token

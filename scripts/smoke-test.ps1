@@ -26,9 +26,16 @@ function Get-Token($realmName, $form) {
         -Uri "$KeycloakUrl/realms/$realmName/protocol/openid-connect/token").access_token
 }
 
+# demo-user via the scripts-only client (the browser client ticketing-web has no password login)
 function Get-UserToken($config) {
-    Get-Token $realm @{ grant_type = "password"; client_id = "ticketing-web"
+    Get-Token $realm @{ grant_type = "password"; client_id = "ticketing-e2e"; client_secret = $config.TICKETING_E2E_CLIENT_SECRET
                         username = "demo-user"; password = $config.DEMO_USER_PASSWORD }
+}
+
+# order-service's own token, the one it uses to call inventory
+function Get-ServiceToken($config) {
+    Get-Token $realm @{ grant_type = "client_credentials"; client_id = "order-service"
+                        client_secret = $config.ORDER_SERVICE_CLIENT_SECRET }
 }
 
 function Get-AdminToken($config) {
@@ -80,6 +87,16 @@ function Get-EventCapacity($token) {
     (Invoke-Api GET "/api/v1/inventory/event/1" $token).Json.capacity
 }
 
+# Calls inventory directly from inside Docker's network (it has no public port), returns the HTTP status
+function Invoke-Inventory($method, $path, $token) {
+    $curlArgs = @("-s", "-o", "/dev/null", "-w", "%{http_code}", "-X", $method)
+    if ($token) { $curlArgs += @("-H", "Authorization: Bearer $token") }
+    $ErrorActionPreference = "Continue"
+    $status = docker compose -f $composeFile exec -T api-gateway curl @curlArgs "http://inventory-service:8080$path" 2>$null
+    $ErrorActionPreference = "Stop"
+    return "$status"
+}
+
 $config = Get-Config
 
 # Database per service: each service user may only reach its own schema
@@ -106,25 +123,63 @@ Test-Step "keycloak realm hardened" {
         return
     }
     $r = $found.Json
-    $ok = $r.bruteForceProtected -eq $true -and $r.failureFactor -eq 5 -and "$($r.passwordPolicy)" -like "*length(12)*"
-    Assert-Check "keycloak realm hardened" $ok ("realm was imported before the hardening: run docker compose down, " +
-        "delete volume-data/mysql_keycloak_data, start again")
+    $hardened = $r.bruteForceProtected -eq $true -and $r.failureFactor -eq 5 -and "$($r.passwordPolicy)" -like "*length(12)*"
+    # Service auth: order-service and the scripts-only client exist, the browser client has no password login
+    $clients = @{}
+    foreach ($id in "ticketing-web", "order-service", "ticketing-e2e") {
+        $clients[$id] = @((Invoke-Api GET "$KeycloakUrl/admin/realms/$realm/clients?clientId=$id" $kcAdmin).Json)[0]
+    }
+    $serviceAuth = $clients["order-service"] -and $clients["ticketing-e2e"] -and
+        $clients["ticketing-web"].directAccessGrantsEnabled -eq $false
+    Assert-Check "keycloak realm hardened" ($hardened -and $serviceAuth) ("realm was imported from an older realm file " +
+        "(hardening: $hardened, service clients: $serviceAuth). Keycloak imports it only on the first start: run " +
+        "docker compose down, delete volume-data/mysql_keycloak_data, start again")
 }
 
-$user = $null; $admin = $null
+$user = $null; $admin = $null; $service = $null
 Test-Step "tokens issued" {
     $script:user = Get-UserToken $config
     $script:admin = Get-AdminToken $config
-    Assert-Check "tokens issued" ([bool]$script:user -and [bool]$script:admin) "Keycloak returned no token"
+    $script:service = Get-ServiceToken $config
+    Assert-Check "tokens issued" ([bool]$script:user -and [bool]$script:admin -and [bool]$script:service) `
+        "Keycloak returned no token"
 }
-if (-not $user -or -not $admin) {
+if (-not $user -or -not $admin -or -not $service) {
     Write-Host "Stopping: the remaining checks need tokens." -ForegroundColor Red
     exit 1
 }
 
-Test-Step "anonymous request rejected" {
+Test-Step "web client refuses password login" {
+    $status = 200
+    try {
+        Invoke-WebRequest -UseBasicParsing -Method Post -Uri "$KeycloakUrl/realms/$realm/protocol/openid-connect/token" `
+            -Body @{ grant_type = "password"; client_id = "ticketing-web"; username = "demo-user"
+                     password = $config.DEMO_USER_PASSWORD } | Out-Null
+    } catch [System.Net.WebException] {
+        $status = [int]$_.Exception.Response.StatusCode
+    }
+    Assert-Check "web client refuses password login" ($status -in 400, 401) "expected 400 or 401, got $status"
+}
+
+Test-Step "anonymous can read the catalogue" {
     $r = Invoke-Api GET "/api/v1/inventory/events" $null
-    Assert-Check "anonymous request rejected" ($r.Status -eq 401) "expected 401, got $($r.Status)"
+    Assert-Check "anonymous can read the catalogue" ($r.Status -eq 200) "expected 200, got $($r.Status)"
+}
+
+Test-Step "anonymous booking rejected" {
+    $r = Invoke-Api POST "/api/v1/booking" $null '{"eventId":1,"ticketCount":1}'
+    Assert-Check "anonymous booking rejected" ($r.Status -eq 401) "expected 401, got $($r.Status)"
+}
+
+# Inventory checks tokens itself. The PUT names an event that does not exist, so nothing changes: the
+# order-service token gets past the security check and inventory answers 404 (the PUT subtracts tickets)
+Test-Step "inventory checks tokens" {
+    $path = "/api/v1/inventory/event/999999/capacity/1"
+    $anonymous = Invoke-Inventory PUT $path $null
+    $asUser = Invoke-Inventory PUT $path $user
+    $asService = Invoke-Inventory PUT $path $service
+    Assert-Check "inventory checks tokens" ($anonymous -eq "401" -and $asUser -eq "403" -and $asService -eq "404") `
+        "anonymous $anonymous (expected 401), user $asUser (expected 403), order-service $asService (expected 404)"
 }
 
 Test-Step "user can list events" {
@@ -185,6 +240,18 @@ Test-Step "capacity decreased" {
     }
     Write-Host "     capacity of event 1: $capacityBefore -> $after"
     Assert-Check "capacity decreased" ($after -eq $capacityBefore - 5) "before $capacityBefore, after $after (expected 5 lower)"
+}
+
+# Last, because it uses up this machine's catalogue requests for about a minute
+Test-Step "catalogue rate limit" {
+    $r = $null
+    for ($i = 0; $i -lt 70; $i++) {
+        $r = Invoke-Api GET "/api/v1/inventory/events" $null
+        if ($r.Status -ne 200) { break }
+    }
+    $ok = $r.Status -eq 429 -and $r.Json.code -eq "RATE_LIMITED" -and "$($r.Headers['Retry-After'])" -eq "1"
+    Assert-Check "catalogue rate limit" $ok ("after $i more requests: status $($r.Status), code $($r.Json.code), " +
+        "Retry-After $($r.Headers['Retry-After'])")
 }
 
 if ($script:failed -gt 0) {

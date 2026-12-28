@@ -124,8 +124,10 @@ services:
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set in .env}
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set in .env}
-      # The realm file reads this value when Keycloak imports it
+      # The realm file reads these values when Keycloak imports it
       TICKETING_CLIENT_SECRET: ${TICKETING_CLIENT_SECRET:?set in .env}
+      ORDER_SERVICE_CLIENT_SECRET: ${ORDER_SERVICE_CLIENT_SECRET:?set in .env}
+      TICKETING_E2E_CLIENT_SECRET: ${TICKETING_E2E_CLIENT_SECRET:?set in .env}
       # Password of demo-user in the realm file
       DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?set in .env}
       # One fixed public address, so every token says "iss": "http://localhost:8091/realms/..."
@@ -167,6 +169,8 @@ services:
       MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://lgtm:4318/v1/metrics
       DB_USERNAME: inventory_svc
       DB_PASSWORD: ${INVENTORY_DB_PASSWORD:?set in .env}
+      # Inside Docker, Keycloak listens on 8080 (8091 is only the local port)
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/ticketing-security-realm/protocol/openid-connect/certs
     depends_on:
       mysql:
         condition: service_healthy
@@ -222,6 +226,9 @@ services:
       MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://lgtm:4318/v1/metrics
       DB_USERNAME: order_svc
       DB_PASSWORD: ${ORDER_DB_PASSWORD:?set in .env}
+      # Its own Keycloak login for calls to inventory (inside Docker, Keycloak listens on 8080)
+      ORDER_SERVICE_CLIENT_SECRET: ${ORDER_SERVICE_CLIENT_SECRET:?set in .env}
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/ticketing-security-realm/protocol/openid-connect/token
     depends_on:
       mysql:
         condition: service_healthy

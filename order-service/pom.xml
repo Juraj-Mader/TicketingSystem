@@ -15,6 +15,11 @@
     <description>Handles ticket order operations</description>
 
     <dependencies>
+        <!-- Fetches, caches and refreshes order-service's own token for its calls to inventory -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-client</artifactId>
+        </dependency>
         <!-- Each service owns its schema; Flyway creates its tables on startup -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

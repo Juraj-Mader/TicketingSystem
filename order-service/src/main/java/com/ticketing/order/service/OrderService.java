@@ -6,6 +6,7 @@ import com.ticketing.order.event.BookingEvent;
 import com.ticketing.order.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
@@ -26,6 +27,12 @@ public class OrderService {
         try {
             inventoryServiceClient.updateInventory(bookingEvent.getEventId(), bookingEvent.getTicketCount());
         } catch (HttpClientErrorException ex) {
+            if (isRefusedToken(ex)) {
+                // Our own token was refused (setup problem, not a sold-out event): fail so Kafka retries
+                log.error("Inventory refused order-service's token ({}): check the order-service client in Keycloak",
+                        ex.getStatusCode());
+                throw ex;
+            }
             log.warn("Order rejected for event {}: {} {}",
                     bookingEvent.getEventId(), ex.getStatusCode(), ex.getResponseBodyAsString());
             return;
@@ -35,6 +42,11 @@ public class OrderService {
         Order order = orderRepository.saveAndFlush(createOrder(bookingEvent));
         log.info("Order {} saved for event {}, tickets: {}",
                 order.getId(), order.getEventId(), order.getTicketCount());
+    }
+
+    private static boolean isRefusedToken(HttpClientErrorException ex) {
+        return ex.getStatusCode().isSameCodeAs(HttpStatus.UNAUTHORIZED)
+                || ex.getStatusCode().isSameCodeAs(HttpStatus.FORBIDDEN);
     }
 
     private Order createOrder(BookingEvent bookingEvent) {
