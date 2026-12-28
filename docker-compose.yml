@@ -124,8 +124,10 @@ services:
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set in .env}
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set in .env}
-      # The realm file reads this value when Keycloak imports it
+      # The realm file reads these values when Keycloak imports it
       TICKETING_CLIENT_SECRET: ${TICKETING_CLIENT_SECRET:?set in .env}
+      ORDER_SERVICE_CLIENT_SECRET: ${ORDER_SERVICE_CLIENT_SECRET:?set in .env}
+      TICKETING_E2E_CLIENT_SECRET: ${TICKETING_E2E_CLIENT_SECRET:?set in .env}
       # Password of demo-user in the realm file
       DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?set in .env}
       # One fixed public address, so every token says "iss": "http://localhost:8091/realms/..."
