@@ -11,28 +11,51 @@ with Testcontainers, and running the whole system with Docker Compose.
 1. The client sends a booking request to the API gateway.
 2. The gateway checks the JWT (signature, issuer, audience, roles) and forwards the request to the booking service.
 3. The booking service checks the token again, finds the customer linked to the token's user and asks
-   the inventory service if there are enough tickets.
-4. If there are, it publishes a `BookingEvent` to the `booking-events` Kafka topic.
-5. The order service consumes the event and asks the inventory service to lower the event capacity.
-6. Only when the capacity update succeeds, the order service saves the order. If the event is sold
-   out in the meantime, the order is rejected and nothing is saved.
+   the inventory service if there are enough tickets (a quick early "no", not a promise).
+4. It saves the booking as `PENDING` together with a `BookingRequested` row in its outbox table, in one
+   transaction, and answers **202 Accepted** with the booking id and a `Location` header.
+5. A relay in the booking service publishes outbox rows to the `booking-events` Kafka topic
+   (key = booking id), so a saved booking is never lost even if Kafka is down for a while.
+6. The order service consumes the event and reserves the tickets in inventory. The reservation is
+   keyed by the booking id, so a booking delivered twice never takes tickets twice.
+7. It records the answer once per booking (with the order, if confirmed) and writes a `BookingResult`
+   to its own outbox, which goes to the `booking-results` topic.
+8. The booking service reads the result and moves the booking from `PENDING` to `CONFIRMED` or
+   `REJECTED` (with a reason: `SOLD_OUT`, `EVENT_NOT_FOUND`, `INVALID_REQUEST`). The client sees it
+   with `GET /api/v1/booking/{id}`, usually within a second.
 
 ```
 Client --> API Gateway :8090   (the only public entry point)
                |
        +-------+--------+
        v                v
-    booking ------> inventory
-       |                ^
-       | Kafka          | REST
-       v                |
-     order -------------+
+    booking ------> inventory  <-- reserve (once per booking id)
+     |    ^             ^
+     |    |             | REST
+     |    +-----+       |
+     v          |       |
+  booking-events    booking-results     (Kafka, both written through an outbox)
+     |          ^       |
+     v          |       |
+     order -----+-------+
+       |
+       +--> booking-events.DLT   (events that can't be processed)
 
 MySQL :3306, one schema and one user per service:
-  inventory  (inventory_svc)  venues, events, capacity
-  booking    (booking_svc)    customers
-  orders     (order_svc)      orders
+  inventory  (inventory_svc)  venues, events, capacity, reservations
+  booking    (booking_svc)    customers, bookings, outbox
+  orders     (order_svc)      orders, processed bookings, outbox
 ```
+
+### When something fails
+
+| What fails                          | What happens                                                                      |
+|-------------------------------------|-----------------------------------------------------------------------------------|
+| Kafka is down                       | bookings are still saved (`PENDING`); the outbox relay sends them once Kafka is back |
+| inventory or the orders database is down, or order-service's token is refused | order-service retries the booking with a growing pause (1 s … 30 s) until it works; the booking stays `PENDING` |
+| a booking event can't be read or misses a field | it goes to `booking-events.DLT` right away, and its booking (if it has an id) becomes `REJECTED` / `INVALID_REQUEST` |
+| anything unexpected                 | 6 attempts (1 s, 2 s, 4 s, 8 s, 16 s apart), then the dead-letter topic as above |
+| a message is delivered twice        | inventory, order-service and booking-service all key by booking id, so nothing happens twice |
 
 Each service owns its data: its database user can only reach its own schema, and there are no
 foreign keys between schemas. Services share data only through REST calls and Kafka events.
@@ -43,8 +66,8 @@ foreign keys between schemas. Services share data only through REST calls and Ka
 |-------------------|-----------------|-----------------|---------------------------------------------------------------------|
 | apigateway        | 8090 (public)   | none            | routing, JWT checks, role-based access, circuit breaker, Swagger UI |
 | inventory-service | 8080 (internal) | `inventory`     | venues, events and remaining capacity                               |
-| booking-service   | 8081 (internal) | `booking`       | takes the customer from the JWT, checks tickets, publishes to Kafka |
-| order-service     | 8082 (internal) | `orders`        | consumes booking events, updates inventory, saves orders            |
+| booking-service   | 8081 (internal) | `booking`       | takes the customer from the JWT, saves bookings with their status, outbox to Kafka |
+| order-service     | 8082 (internal) | `orders`        | reserves tickets once per booking, saves orders, sends results back |
 
 In Docker, only the gateway is reachable from outside. The services talk to each other on
 Docker's internal network.
@@ -70,8 +93,8 @@ Docker's internal network.
 |--------------------------|----------------------------------------------------------------------------|
 | Single entry point       | only the gateway is reachable from outside; services run on Docker's internal network |
 | Security                 | JWT from Keycloak checked at the gateway and again in booking (issuer, audience); roles via a Role enum; default deny   |
-| Event-driven orders      | booking and order service communicate over Kafka                           |
-| No overbooking           | capacity is lowered with one atomic SQL update (`left_capacity >= n`)      |
+| Reliable bookings        | outbox in booking and order, idempotent reservations, PENDING → CONFIRMED or REJECTED, dead-letter topic |
+| No overbooking           | capacity is lowered with one atomic SQL update (`left_capacity >= n`), once per booking id |
 | Fault tolerance          | circuit breaker on the booking route with a fallback response              |
 | Clear error responses    | `ProblemDetail` JSON with a stable `code` from an `ErrorCode` enum         |
 | Request validation       | `@Valid` with `@NotNull` and `@Positive` on the booking request            |
@@ -241,7 +264,7 @@ Authorization Code with PKCE: no password login, so a web page never handles the
 |----------------------------------------|---------------------------------|------------------------|
 | `GET /api/v1/inventory/**`             | everyone, without a token       | 60 per minute per IP   |
 | `POST /api/v1/booking`                 | `user`                          | 5 per minute per user  |
-| `GET /api/v1/booking/**`               | `user`                          | 60 per minute per user |
+| `GET /api/v1/booking`, `GET /api/v1/booking/{id}` | `user`               | 60 per minute per user |
 | `PUT /api/v1/inventory/**`             | `admin`                         | none                   |
 | any path with a `reservations` segment | nobody (internal, never routed) | -                      |
 | anything else                          | nobody (403)                    | -                      |
@@ -264,22 +287,27 @@ clients reach the gateway directly, because anyone can send that header.
 
 Inventory checks tokens itself too, so a request that skips the gateway is still checked:
 
-| Request                                         | Allowed for         |
-|-------------------------------------------------|---------------------|
-| `GET /api/v1/inventory/**`                      | everyone            |
-| `PUT /api/v1/inventory/event/{id}/capacity/{n}` | `admin`, `service`  |
-| `PUT /api/v1/inventory/venue/{id}/capacity/{n}` | `admin`             |
-| anything else                                   | nobody              |
+| Request                                           | Allowed for         |
+|---------------------------------------------------|---------------------|
+| `GET /api/v1/inventory/**`                        | everyone            |
+| `POST /api/v1/inventory/event/{id}/reservations`  | `service`           |
+| `PUT /api/v1/inventory/event/{id}/capacity/{n}`   | `admin`             |
+| `PUT /api/v1/inventory/venue/{id}/capacity/{n}`   | `admin`             |
+| anything else                                     | nobody              |
 
 It accepts tokens meant for `ticketing-api` (passed on by the gateway) and for
 `inventory-service` (order-service's own). order-service gets its token with client
-credentials, keeps it until it expires, and sends it with every capacity update.
+credentials, keeps it until it expires, and sends it with every reservation.
 
-If the token is refused (401 or 403) or Keycloak cannot issue one, order-service retries the
-booking with a growing pause (1 s, 2 s, 4 s, … at most 30 s) until it works, because a person has
-to fix the cause and the booking must not be lost. Orders behind it on the same partition wait
-meanwhile. Any other failure keeps Spring Kafka's default: 10 quick attempts, then the record is
-skipped (Part 4 replaces this with an outbox and a dead-letter topic).
+The reservation endpoint is internal (the gateway never routes it). It takes
+`{"bookingId": "<uuid>", "tickets": 2}` and answers 201 for a new reservation, 200 with the same
+reservation if that booking already has one (nothing is subtracted again), 404 for an unknown
+event and 409 `NOT_ENOUGH_TICKETS` when sold out.
+
+If the token is refused (401 or 403) or Keycloak cannot issue one, order-service treats it like an
+outage and retries the booking with a growing pause until it works, because a person has to fix the
+cause and the booking must not be lost (see [When something fails](#when-something-fails)).
+Bookings behind it on the same partition wait meanwhile.
 
 ### Get a token in Postman
 
@@ -331,7 +359,9 @@ All requests go through the gateway on port 8090.
 | GET    | `/api/v1/inventory/venue/{venueId}`              | venue details                  | user, admin |
 | PUT    | `/api/v1/inventory/event/{eventId}/capacity/{n}` | lower the capacity by n        | admin       |
 | PUT    | `/api/v1/inventory/venue/{venueId}/capacity/{n}` | set the venue capacity to n    | admin       |
-| POST   | `/api/v1/booking`                                | create a booking               | user        |
+| POST   | `/api/v1/booking`                                | create a booking (202, `PENDING`) | user     |
+| GET    | `/api/v1/booking/{bookingId}`                    | one of my bookings with its status | user    |
+| GET    | `/api/v1/booking?page=0&size=20`                 | my bookings, newest first (size at most 50) | user |
 
 Example booking request:
 
@@ -342,7 +372,24 @@ Example booking request:
 }
 ```
 
-There is no `userId`: the booking service takes the customer from the token.
+There is no `userId`: the booking service takes the customer from the token. The answer is
+`202 Accepted` with `Location: /api/v1/booking/{bookingId}`:
+
+```json
+{
+  "bookingId": "0b6f6f62-4f7e-4c3a-9d0e-3c5b9a1d2e11",
+  "status": "PENDING",
+  "reason": null,
+  "eventId": 1,
+  "ticketCount": 2,
+  "totalPrice": 199.98,
+  "createdAt": "2026-12-28T20:15:03.123456Z"
+}
+```
+
+Poll the `Location` until `status` is `CONFIRMED` or `REJECTED` (then `reason` says why). The list
+answers `{"items": [...], "page": 0, "size": 20, "totalItems": 7, "totalPages": 1}`. Someone else's
+booking id answers 404 `BOOKING_NOT_FOUND`, the same as an id that does not exist.
 
 ### Error responses
 
@@ -365,7 +412,7 @@ Example (shortened):
 | 400    | `VALIDATION_FAILED`                                        | invalid request, e.g. missing `eventId`, `ticketCount` ≤ 0 or > 10, capacity ≤ 0 |
 | 401    | –                                                          | missing or invalid JWT (gateway)                                     |
 | 403    | –                                                          | valid JWT without the required role (gateway)                        |
-| 404    | `CUSTOMER_NOT_FOUND`, `EVENT_NOT_FOUND`, `VENUE_NOT_FOUND` | customer, event or venue not found                                   |
+| 404    | `CUSTOMER_NOT_FOUND`, `EVENT_NOT_FOUND`, `VENUE_NOT_FOUND`, `BOOKING_NOT_FOUND` | customer, event, venue or (your) booking not found |
 | 409    | `NOT_ENOUGH_TICKETS`, `CAPACITY_CONFLICT`                  | not enough tickets, or venue capacity smaller than one of its events |
 | 429    | `RATE_LIMITED`                                             | more than 5 booking requests in a minute (gateway); wait `Retry-After` seconds |
 | 503    | `INVENTORY_UNAVAILABLE`                                    | inventory service not reachable                                      |
@@ -435,17 +482,18 @@ How the trace ID travels between services:
 | Integration | inventory, booking, order | real MySQL 8.4 via Testcontainers: each service's own Flyway migrations and queries | yes |
 | Ownership   | inventory         | runs the real MySQL init script; each service user reaches only its own schema | yes |
 | Controller  | booking           | HTTP status codes, JSON, validation, 401 without a token    | no           |
-| Security    | inventory         | its own access rules: public catalogue, capacity updates for `service` and `admin`, wrong audience | no |
-| Client      | order             | the client-credentials token is fetched, sent to inventory and cached; a refused token is retried, not "sold out" | no |
+| Security    | inventory         | its own access rules: public catalogue, reservations only for `service`, capacity updates only for `admin` | no |
+| Reservation | inventory         | real MySQL: one reservation per booking id, also with 10 parallel calls for the same booking; 30 parallel bookings never oversell | yes |
+| Messaging   | booking           | real MySQL and Kafka: the outbox relay publishes and cleans up; results confirm or reject only `PENDING` bookings | yes |
+| Order flow  | order             | real MySQL and Kafka with a stub inventory: confirmed, sold out, a booking delivered twice (one reservation, one order), inventory down then up, invalid events to the DLT with a `REJECTED` answer | yes |
+| Client      | order             | the client-credentials token is fetched, sent to inventory and cached; reservation answers map to confirmed / rejected; a refused token is retried, not "sold out" | no |
 | Unit        | gateway           | `Role` enum and the Keycloak role converter                  | no           |
 | Realm       | gateway           | the realm file: no password login on `ticketing-web`, the `order-service` and `ticketing-e2e` clients, the `service` role | no |
 | Security    | gateway           | every access rule (401 / 403) with fake tokens, public catalogue, blocked reservations | no |
 | Rate limit  | gateway           | booking (POST) and booking reads (GET) per user, the catalogue per IP (with and without a trusted proxy), the 429 `ProblemDetail` | no |
-| Smoke       | `scripts/smoke-test.ps1` | the running stack end to end: schema ownership, realm and clients, no password login on the web client, public catalogue, 401/403, inventory's own token check, ticket limit, rate limits, security log, capacity | needs the running stack |
+| Smoke       | `scripts/smoke-test.ps1` | the running stack end to end: schema ownership, realm and clients, no password login on the web client, public catalogue, 401/403, inventory's own token check, ticket limit, 202 + `PENDING`, the booking becomes `CONFIRMED`, capacity drops by exactly the booked tickets, my bookings newest first, 404 for unknown bookings, rate limits, security log | needs the running stack |
 
-The integration tests also run 30 bookings in parallel against the same event to check that
-the capacity update never oversells. The booking controller test also checks that more than
-10 tickets are rejected.
+The booking controller test also checks that more than 10 tickets are rejected.
 
 Run the smoke test against the running stack (`docker compose up -d --build` first). It waits
 60 seconds once so the rate limit is full, and prints `PASS` or `FAIL` per check. Its last check
@@ -487,18 +535,23 @@ Windows (PowerShell):
 - **One MySQL server:** each service owns its schema and user, but all three schemas run on the
   same MySQL server, so they share its uptime and resources. In production you would give each
   service its own database server (or managed instance) once the load or the teams grow.
-- **Booking is confirmed before the order is processed:** the booking service answers right after
-  publishing the Kafka event. If the event sells out before the order service handles it, the
-  order is rejected, but the client has already received a success response.
-- **No distributed transaction:** if the capacity update succeeds but saving the order fails, the
-  tickets are subtracted without an order. A Saga or Outbox pattern would solve this.
+- **A short `PENDING` window:** a booking is accepted before its tickets are reserved, so the client
+  has to poll for the final status. Usually it takes well under a second; while inventory is down it
+  stays `PENDING` until inventory is back.
+- **A dead letter rejects the booking:** an event that can't be processed is rejected as
+  `INVALID_REQUEST` and parked in `booking-events.DLT` for a person to look at. Nothing replays it
+  automatically, so a bug fixed later doesn't bring that booking back.
+- **Messages can arrive twice:** the outboxes send at least once (a crash between sending and
+  marking a row sends it again). Every consumer is keyed by the booking id, so a repeat changes
+  nothing, at the cost of one extra lookup per message.
+- **Outbox rows grow until the clean-up:** published rows stay for 7 days (handy for debugging),
+  then an hourly job deletes them. Under heavy load the tables would need a shorter window.
 - **Tracing samples 100% of requests:** fine for local development. In production you would
     sample a smaller share to keep the trace storage cost down.
 - **A password-login client for tests:** `ticketing-e2e` accepts username and password so the
   scripts can log in as `demo-user`. It is confidential (it needs its secret), but in production
   you would not import it at all.
-- **Capacity updates allow the `service` role:** order-service still sets an event's capacity
-  directly. Once inventory has a reservation endpoint, capacity updates go back to `admin` only.
+
 - **Booking reads the catalogue anonymously:** booking-service checks events through the public
   catalogue, without a token of its own. It only reads public data, so it needs no client.
 - **The catalogue limit is per IP:** many people behind one address (an office, a school, mobile
@@ -528,3 +581,4 @@ Windows (PowerShell):
 - [x] OWASP hardening: rate limiting, ticket limit, Keycloak brute-force protection and password policy, login events, security log, Keycloak 26 upgrade
 - [x] Database per service: own schema, user and Flyway history per service, MySQL 8.4, an event catalogue with real venues
 - [x] Service-to-service auth: order-service uses its own client-credentials token, inventory checks tokens itself, PKCE-only web client, public catalogue with a per-IP limit
+- [x] Reliable bookings: transactional outbox in booking and order, idempotent reservations keyed by booking id, booking status (`PENDING` → `CONFIRMED`/`REJECTED`) and a list of my bookings, dead-letter topic
