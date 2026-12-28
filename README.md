@@ -106,8 +106,8 @@ For anything other than local testing, replace every `change-me` value in `.env`
 one. `.env` is in `.gitignore`, so it is never committed.
 
 `INVENTORY_DB_PASSWORD`, `BOOKING_DB_PASSWORD` and `ORDER_DB_PASSWORD` are the passwords of the
-three service users (`inventory_svc`, `booking_svc`, `order_svc`). Use letters and digits only:
-MySQL's init script writes them into SQL. They are applied only when MySQL starts with an empty
+three service users (`inventory_svc`, `booking_svc`, `order_svc`). Avoid `$` in `.env` values, because
+Compose reads it as the start of a variable. They are applied only when MySQL starts with an empty
 volume, so changing them later means resetting the MySQL data (see below).
 
 `DEMO_USER_PASSWORD` must be at least 12 characters and differ from the username, because the
@@ -135,13 +135,13 @@ creates the new schemas and users only when it starts with an empty volume, so r
 MySQL data once. Add the three `*_DB_PASSWORD` lines from `.env.example` to your `.env` first, then:
 
 ```powershell
-docker compose down
-docker volume rm ticketingsystem_db-data ticketingsystem_db-logs
+docker compose down -v
 docker compose up -d --build
 ```
 
-This deletes the local venues, events, customers and orders; Flyway recreates the sample data.
-Keycloak's data is separate and stays. The smoke test's first check fails until this is done.
+`-v` deletes the MySQL volumes (`db-data`, `db-logs`): the local venues, events, customers and
+orders. Flyway recreates the sample data. Keycloak's data is a folder (`volume-data/`), not a
+volume, so it stays. The smoke test's first check fails until this is done.
 
 ### Option 1: services in the IDE
 

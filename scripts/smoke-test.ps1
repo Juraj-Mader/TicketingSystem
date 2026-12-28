@@ -93,8 +93,8 @@ Test-Step "service users own one schema each" {
     $grants = ($rows | Where-Object { $_ }) -join ", "
     $expected = "booking_svc=booking, inventory_svc=inventory, order_svc=orders"
     Assert-Check "service users own one schema each" ($grants -eq $expected) ("expected '$expected', got '$grants'. " +
-        "MySQL creates the schemas only on an empty volume: run docker compose down, " +
-        "docker volume rm ticketingsystem_db-data ticketingsystem_db-logs, then docker compose up -d")
+        "MySQL creates the schemas only on an empty volume: run docker compose down -v, " +
+        "then docker compose up -d (deletes the local MySQL data, not Keycloak's)")
 }
 
 Test-Step "keycloak realm hardened" {
