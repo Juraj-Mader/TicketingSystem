@@ -19,16 +19,7 @@ spring:
       server:
         webmvc:
           routes:
-            # Booking service: protected by a circuit breaker
-            - id: booking-service
-              uri: ${BOOKING_SERVICE_URL:http://localhost:8081}
-              predicates:
-                - Path=/api/v1/booking/**
-              filters:
-                - name: CircuitBreaker
-                  args:
-                    id: bookingServiceCircuitBreaker
-                    fallbackUri: forward:/fallbackRoute
+            # Booking service: see BookingRouteConfig (rate limiting needs the Java DSL)
 
             # Inventory service: plain forwarding
             - id: inventory-service
@@ -116,3 +107,10 @@ springdoc:
 security:
   excluded:
     urls: "/swagger-ui.html, /swagger-ui/**, /docs/**, /v3/api-docs/**, /swagger-resources/**, /api-docs/**, /actuator/health/liveness, /actuator/health/readiness"
+
+# ---------- Rate limiting (OWASP A06) ----------
+ticketing:
+  rate-limit:
+    booking:
+      capacity: 5     # Bookings per user...
+      period: 1m      # ...per minute (refills gradually: 1 token every 12 s)

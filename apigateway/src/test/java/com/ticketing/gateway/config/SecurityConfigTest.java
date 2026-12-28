@@ -2,6 +2,9 @@ package com.ticketing.gateway.config;
 
 import com.ticketing.gateway.security.KeycloakRoleConverter;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -24,6 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest
 @Import(SecurityConfig.class)
+@ExtendWith(OutputCaptureExtension.class)
 class SecurityConfigTest {
 
     private static final String EVENTS = "/api/v1/inventory/events";
@@ -77,6 +81,21 @@ class SecurityConfigTest {
     @Test
     void healthProbe_isPublic() throws Exception {
         mockMvc.perform(get("/actuator/health/readiness")).andExpect(allowed());
+    }
+
+    @Test
+    void noToken_isWrittenToSecurityLog(CapturedOutput output) throws Exception {
+        mockMvc.perform(post(BOOKING)).andExpect(status().isUnauthorized());
+
+        assertThat(output).contains("status=401 user=anonymous method=POST path=/api/v1/booking");
+    }
+
+    @Test
+    void wrongRole_isWrittenToSecurityLog(CapturedOutput output) throws Exception {
+        mockMvc.perform(post(BOOKING).with(tokenWithRoles("admin"))).andExpect(status().isForbidden());
+
+        // "user" is the default subject of the fake token
+        assertThat(output).contains("status=403 user=user method=POST path=/api/v1/booking");
     }
 
     // A fake token with Keycloak-style roles, read by YOUR converter (like in production)

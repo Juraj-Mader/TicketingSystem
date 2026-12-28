@@ -1,5 +1,6 @@
 package com.ticketing.gateway.config;
 
+import com.ticketing.gateway.security.SecurityEventLogger;
 import com.ticketing.gateway.security.KeycloakRoleConverter;
 import com.ticketing.gateway.security.Role;
 import jakarta.servlet.DispatcherType;
@@ -20,6 +21,7 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
+        SecurityEventLogger securityEventLogger = new SecurityEventLogger();
         return httpSecurity
                 .authorizeHttpRequests(auth -> auth
                         // Internal forwards (circuit breaker fallback, error page): the original request was already checked
@@ -30,8 +32,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/v1/inventory/**").hasRole(Role.ADMIN.name())
                         // Default deny: everything not allowed above is blocked
                         .anyRequest().denyAll())
+                // Bad token → first block; no token or wrong role → second block
                 .oauth2ResourceServer(oauth -> oauth
+                        .authenticationEntryPoint(securityEventLogger)
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint(securityEventLogger)
+                        .accessDeniedHandler(securityEventLogger))
                 // A REST API with tokens keeps no login sessions, so CSRF protection isn't needed
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(csrf -> csrf.disable())

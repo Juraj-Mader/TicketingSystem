@@ -51,7 +51,8 @@ Docker's internal network.
 - Spring Data JPA, MySQL, Flyway
 - Spring Kafka
 - OpenTelemetry, Grafana LGTM (Grafana, Tempo, Prometheus)
-- Spring Security OAuth2 Resource Server, Keycloak
+- Spring Security OAuth2 Resource Server, Keycloak 26.8.4 (with its own MySQL 8.4 database)
+- Bucket4j with Caffeine (rate limiting at the gateway)
 - Bean Validation, `ProblemDetail` error responses
 - springdoc-openapi (Swagger UI)
 - JUnit 5, Mockito, AssertJ, Spring MockMvc, Testcontainers
@@ -69,6 +70,10 @@ Docker's internal network.
 | Fault tolerance          | circuit breaker on the booking route with a fallback response              |
 | Clear error responses    | `ProblemDetail` JSON with a stable `code` from an `ErrorCode` enum         |
 | Request validation       | `@Valid` with `@NotNull` and `@Positive` on the booking request            |
+| Ticket limit             | at most 10 tickets per booking (`@Max` on the booking request)             |
+| Rate limiting            | 5 bookings per user per minute at the gateway (Bucket4j); 429 `ProblemDetail` with `Retry-After` |
+| Login protection         | Keycloak temporarily locks an account after 5 failed logins (1 minute, growing up to 15), or for 1 minute after two failed logins less than a second apart (brute-force protection); passwords need 12+ characters and must differ from the username; login and admin events are recorded |
+| Security log             | every 401 and 403 at the gateway is logged to the `SECURITY` logger with user, method, path and IP; line breaks are stripped so nobody can fake log lines |
 | Database migrations      | Flyway creates the tables and inserts sample data on startup               |
 | API documentation        | Swagger UI per service and aggregated in the gateway                       |
 | Automated tests and CI   | unit, controller and Testcontainers tests run on every push                |
@@ -93,6 +98,26 @@ On Windows PowerShell: `Copy-Item .env.example .env`
 
 For anything other than local testing, replace every `change-me` value in `.env` with a strong
 one. `.env` is in `.gitignore`, so it is never committed.
+
+`DEMO_USER_PASSWORD` must be at least 12 characters and differ from the username, because the
+realm has a password policy. Otherwise the realm import fails and Keycloak has no
+`ticketing-security-realm`.
+
+### Upgrading from an older checkout
+
+Keycloak imports the realm file only on its very first start. If your Keycloak data was created
+before the brute-force protection, password policy and Keycloak 26 upgrade, start it fresh once.
+First make sure `DEMO_USER_PASSWORD` in your `.env` has at least 12 characters (older `.env`
+files used `change-me`), then:
+
+```powershell
+docker compose down
+Remove-Item -Recurse -Force volume-data\mysql_keycloak_data
+docker compose up -d
+```
+
+This deletes only local Keycloak data (users, sessions); the realm file recreates it.
+`scripts/smoke-test.ps1` (see [Tests](#tests)) tells you when this is needed.
 
 ### Option 1: services in the IDE
 
@@ -174,6 +199,11 @@ Passwords and the client secret are in `.env` (`DEMO_USER_PASSWORD`, `TICKETING_
 Tokens must be issued by this realm (`iss`) and meant for this API (`aud: ticketing-api`).
 A missing or invalid token returns 401; a valid token without the right role returns 403.
 
+Each user can send at most 5 booking requests per minute. The limit refills gradually (one
+request every 12 seconds), also counts requests the booking service rejects (for example 400
+or 409), and lives in the gateway's memory. Requests stopped by the gateway itself (401, 403,
+429) don't count. The 6th request in a minute gets 429 with a `Retry-After` header.
+
 ### Get a token in Postman
 
 Authorization > OAuth 2.0 > Get New Access Token. As `demo-user`:
@@ -196,6 +226,7 @@ As the admin machine: Grant type `Client Credentials`, the same Access Token URL
 ### Get tokens in PowerShell
 
 ```powershell
+Set-ExecutionPolicy -Scope Process Bypass   # Windows blocks scripts by default; this allows them in this window only
 . .\scripts\dev-tokens.ps1
 ```
 
@@ -250,11 +281,12 @@ Example (shortened):
 
 | Status | `code`                                                     | When                                                                 |
 |--------|------------------------------------------------------------|----------------------------------------------------------------------|
-| 400    | `VALIDATION_FAILED`                                        | invalid request, e.g. missing `eventId`, `ticketCount` ≤ 0 or capacity ≤ 0 |
+| 400    | `VALIDATION_FAILED`                                        | invalid request, e.g. missing `eventId`, `ticketCount` ≤ 0 or > 10, capacity ≤ 0 |
 | 401    | –                                                          | missing or invalid JWT (gateway)                                     |
 | 403    | –                                                          | valid JWT without the required role (gateway)                        |
 | 404    | `CUSTOMER_NOT_FOUND`, `EVENT_NOT_FOUND`, `VENUE_NOT_FOUND` | customer, event or venue not found                                   |
 | 409    | `NOT_ENOUGH_TICKETS`, `CAPACITY_CONFLICT`                  | not enough tickets, or venue capacity smaller than one of its events |
+| 429    | `RATE_LIMITED`                                             | more than 5 booking requests in a minute (gateway); wait `Retry-After` seconds |
 | 503    | `INVENTORY_UNAVAILABLE`                                    | inventory service not reachable                                      |
 | 503    | –                                                          | booking service down (circuit breaker fallback in the gateway)       |
 
@@ -280,6 +312,22 @@ Every service sends traces and metrics with OpenTelemetry to Grafana LGTM
 | http://localhost:8090/actuator/health           | gateway health incl. circuit breaker state (needs a JWT)       |
 
 The circuit breaker appears in the health response after the first request to the booking route.
+
+### Security log
+
+The gateway writes every rejected request (401 and 403) to the `SECURITY` logger:
+
+```powershell
+docker compose logs api-gateway | Select-String SECURITY
+```
+
+```
+WARN ... SECURITY : status=403 user=587300de-... method=POST path=/api/v1/booking ip=172.21.0.1 reason="Access Denied"
+```
+
+Keycloak records login events (including failed logins and lockouts) and admin events. You can
+see them in the admin console under **Events**. Login events are kept for 30 days; admin events
+are kept until you clear them.
 
 ### Distributed tracing
 
@@ -307,9 +355,22 @@ How the trace ID travels between services:
 | Controller  | booking           | HTTP status codes, JSON, validation, 401 without a token    | no           |
 | Unit        | gateway           | `Role` enum and the Keycloak role converter                  | no           |
 | Security    | gateway           | every access rule (401 / 403) with fake tokens               | no           |
+| Rate limit  | gateway           | the per-user booking limit and its 429 `ProblemDetail`       | no           |
+| Smoke       | `scripts/smoke-test.ps1` | the running stack end to end: realm hardening, 401/403, ticket limit, rate limit, security log, capacity | needs the running stack |
 
 The integration tests also run 30 bookings in parallel against the same event to check that
-the capacity update never oversells.
+the capacity update never oversells. The booking controller test also checks that more than
+10 tickets are rejected.
+
+Run the smoke test against the running stack (`docker compose up -d --build` first). It waits
+60 seconds once so the rate limit is full, and prints `PASS` or `FAIL` per check:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\smoke-test.ps1
+```
+
+`-ExecutionPolicy Bypass` lets this one run through even though Windows blocks scripts by
+default; it changes no settings.
 
 Run all tests (Docker Desktop must be running, the rest of the stack does not):
 
@@ -352,6 +413,11 @@ Windows (PowerShell):
 - **Service-to-service calls are not authenticated:** order-service calls inventory without a
   token; inventory relies on being reachable only inside Docker's network. The next step would be
   client-credentials tokens between services or mTLS.
+- **Rate limits live in memory:** each gateway instance counts on its own, and a restart resets
+  the counts. With several gateway instances, the buckets would need a shared store such as Redis.
+- **Lockouts can be triggered by others:** brute-force protection locks by username, so anyone who
+  knows a username (for example a published demo login) can keep that account temporarily locked
+  with wrong passwords. Real systems add CAPTCHAs or IP-based limits in front of the login page.
 
 ## Roadmap
 
@@ -368,3 +434,4 @@ Windows (PowerShell):
 - [x] Credentials moved to `.env`, non-root database user, rotated client secret
 - [x] Production foundations: health checks, non-root containers, HTTP timeouts, pinned images, `ErrorCode` enum
 - [x] Role-based access with a `Role` enum, customer taken from the JWT, issuer and audience checks, services reachable only through the gateway
+- [x] OWASP hardening: rate limiting, ticket limit, Keycloak brute-force protection and password policy, login events, security log, Keycloak 26 upgrade
