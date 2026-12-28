@@ -2,15 +2,18 @@ package com.ticketing.inventory.entity;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 @Entity
 @Getter
 @Setter
+@Builder
 @AllArgsConstructor
 @NoArgsConstructor
 @Table(name = "event")
@@ -22,6 +25,14 @@ public class Event {
 
     @Column(name = "name")
     private String name;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "category")
+    private EventCategory category;
+
+    // Local time at the venue
+    @Column(name = "starts_at")
+    private LocalDateTime startsAt;
 
     @Column(name = "total_capacity")
     private Long totalCapacity;

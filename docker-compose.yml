@@ -7,21 +7,24 @@
 services:
   # Infrastructure
 
-  # Main database for inventory, booking and order (tables are created by Flyway)
+  # Main database server: one schema and one user per service (inventory, booking, orders).
+  # docker/mysql/init/01-schemas.sh creates them the first time MySQL starts with an empty volume;
+  # each service then creates its own tables with Flyway.
   mysql:
-    image: mysql:8.3.0
+    image: mysql:8.4.13
     container_name: mysql
     restart: always
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set in .env}
-      MYSQL_DATABASE: ticketing
-      MYSQL_USER: ${DB_USERNAME:?set in .env}
-      MYSQL_PASSWORD: ${DB_PASSWORD:?set in .env}
+      INVENTORY_DB_PASSWORD: ${INVENTORY_DB_PASSWORD:?set in .env}
+      BOOKING_DB_PASSWORD: ${BOOKING_DB_PASSWORD:?set in .env}
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:?set in .env}
     ports:
       - "3306:3306"
     volumes:
       - db-data:/var/lib/mysql
       - db-logs:/var/log/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
     # Services wait for this check, so they only start once MySQL accepts connections
     healthcheck:
       test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1" ]
@@ -159,11 +162,11 @@ services:
     container_name: inventory-service
     restart: unless-stopped
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/ticketing
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/inventory
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/traces
       MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://lgtm:4318/v1/metrics
-      DB_USERNAME: ${DB_USERNAME}
-      DB_PASSWORD: ${DB_PASSWORD}
+      DB_USERNAME: inventory_svc
+      DB_PASSWORD: ${INVENTORY_DB_PASSWORD:?set in .env}
     depends_on:
       mysql:
         condition: service_healthy
@@ -182,13 +185,13 @@ services:
     container_name: booking-service
     restart: unless-stopped
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/ticketing
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/booking
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka-broker:29092
       INVENTORY_SERVICE_URL: http://inventory-service:8080/api/v1/inventory
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/traces
       MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://lgtm:4318/v1/metrics
-      DB_USERNAME: ${DB_USERNAME}
-      DB_PASSWORD: ${DB_PASSWORD}
+      DB_USERNAME: booking_svc
+      DB_PASSWORD: ${BOOKING_DB_PASSWORD:?set in .env}
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/ticketing-security-realm/protocol/openid-connect/certs
     depends_on:
       mysql:
@@ -212,13 +215,13 @@ services:
     container_name: order-service
     restart: unless-stopped
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/ticketing
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/orders
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka-broker:29092
       INVENTORY_SERVICE_URL: http://inventory-service:8080/api/v1/inventory
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/traces
       MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://lgtm:4318/v1/metrics
-      DB_USERNAME: ${DB_USERNAME}
-      DB_PASSWORD: ${DB_PASSWORD}
+      DB_USERNAME: order_svc
+      DB_PASSWORD: ${ORDER_DB_PASSWORD:?set in .env}
     depends_on:
       mysql:
         condition: service_healthy

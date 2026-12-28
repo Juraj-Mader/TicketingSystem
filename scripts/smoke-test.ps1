@@ -82,6 +82,21 @@ function Get-EventCapacity($token) {
 
 $config = Get-Config
 
+# Database per service: each service user may only reach its own schema
+Test-Step "service users own one schema each" {
+    # The query goes in on stdin and the password via MYSQL_PWD: Windows PowerShell 5.1 mangles
+    # double quotes inside arguments to native programs
+    $query = "SELECT CONCAT(user, '=', db) FROM mysql.db WHERE user LIKE '%\\_svc' ORDER BY user;"
+    $ErrorActionPreference = "Continue"
+    $rows = @($query | docker compose -f $composeFile exec -T mysql sh -c 'MYSQL_PWD=$MYSQL_ROOT_PASSWORD mysql -uroot -N' 2>$null)
+    $ErrorActionPreference = "Stop"
+    $grants = ($rows | Where-Object { $_ }) -join ", "
+    $expected = "booking_svc=booking, inventory_svc=inventory, order_svc=orders"
+    Assert-Check "service users own one schema each" ($grants -eq $expected) ("expected '$expected', got '$grants'. " +
+        "MySQL creates the schemas only on an empty volume: run docker compose down -v, " +
+        "then docker compose up -d (deletes the local MySQL data, not Keycloak's)")
+}
+
 Test-Step "keycloak realm hardened" {
     $kcAdmin = Get-KeycloakAdminToken $config
     $found = Invoke-Api GET "$KeycloakUrl/admin/realms/$realm" $kcAdmin
@@ -115,7 +130,9 @@ Test-Step "anonymous request rejected" {
 Test-Step "user can list events" {
     $r = Invoke-Api GET "/api/v1/inventory/events" $user
     $hasEvent1 = @($r.Json | Where-Object { $_.eventId -eq 1 }).Count -eq 1
-    Assert-Check "user can list events" ($r.Status -eq 200 -and $hasEvent1) "status $($r.Status), event 1 found: $hasEvent1"
+    $categorised = @($r.Json | Where-Object { $_.category -and $_.startsAt }).Count
+    Assert-Check "user can list events" ($r.Status -eq 200 -and $hasEvent1 -and $categorised -ge 12) `
+        "status $($r.Status), event 1 found: $hasEvent1, events with category and start: $categorised (expected 12+)"
 }
 
 Test-Step "booking over 10 tickets rejected" {

@@ -1,6 +1,7 @@
 package com.ticketing.inventory.service;
 
 import com.ticketing.inventory.entity.Event;
+import com.ticketing.inventory.entity.EventCategory;
 import com.ticketing.inventory.entity.Venue;
 import com.ticketing.inventory.exception.CapacityConflictException;
 import com.ticketing.inventory.exception.ErrorCode;
@@ -9,6 +10,7 @@ import com.ticketing.inventory.exception.ResourceNotFoundException;
 import com.ticketing.inventory.repository.EventRepository;
 import com.ticketing.inventory.repository.VenueRepository;
 import com.ticketing.inventory.response.EventInventoryResponse;
+import com.ticketing.inventory.response.VenueInventoryResponse;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -17,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import static org.mockito.ArgumentMatchers.any;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,10 +44,35 @@ class InventoryServiceTest {
     // getEventInventory
 
     @Test
+    void getEventInventory_mapsCategoryStartAndVenue() {
+        when(eventRepository.findById(1L)).thenReturn(Optional.of(event(venue(), 21000L)));
+
+        EventInventoryResponse response = inventoryService.getEventInventory(1L);
+
+        assertThat(response.getCategory()).isEqualTo(EventCategory.CONCERT);
+        assertThat(response.getStartsAt()).isEqualTo(LocalDateTime.of(2027, 6, 12, 19, 30));
+        assertThat(response.getVenue().getCity()).isEqualTo("Bratislava");
+        assertThat(response.getVenue().getCountry()).isEqualTo("SK");
+    }
+
+    @Test
+    void getVenueInformation_includesAddressCityCountry() {
+        when(venueRepository.findById(1L)).thenReturn(Optional.of(venue()));
+
+        VenueInventoryResponse response = inventoryService.getVenueInformation(1L);
+
+        assertThat(response.getVenueName()).isEqualTo("Tehelné pole");
+        assertThat(response.getAddress()).isEqualTo("Viktora Tegelhoffa 4");
+        assertThat(response.getCity()).isEqualTo("Bratislava");
+        assertThat(response.getCountry()).isEqualTo("SK");
+        assertThat(response.getTotalCapacity()).isEqualTo(22500L);
+    }
+
+    @Test
     void getEventInventory_eventExists_returnsResponse() {
         // given
-        Venue venue = new Venue(1L, "Stadion Tehelne Pole", "Bratislava", 22500L);
-        Event event = new Event(1L, "BMTH Concert", 22000L, 21000L, venue, new BigDecimal("99.99"));
+        Venue venue = venue();
+        Event event = event(venue, 21000L);
         when(eventRepository.findById(1L)).thenReturn(Optional.of(event));
 
         // when
@@ -52,7 +80,7 @@ class InventoryServiceTest {
 
         // then
         assertThat(response.getEventId()).isEqualTo(1L);
-        assertThat(response.getEvent()).isEqualTo("BMTH Concert");
+        assertThat(response.getEvent()).isEqualTo("Northbound Echoes");
         assertThat(response.getCapacity()).isEqualTo(21000L);
         assertThat(response.getTicketPrice()).isEqualByComparingTo("99.99");
     }
@@ -110,7 +138,7 @@ class InventoryServiceTest {
 
     @Test
     void updateVenueCapacity_valid_savesNewCapacity() {
-        Venue venue = new Venue(1L, "Stadion Tehelne Pole", "Bratislava", 22500L);
+        Venue venue = venue();
         when(venueRepository.findById(1L)).thenReturn(Optional.of(venue));
         when(eventRepository.existsByVenue_IdAndTotalCapacityGreaterThan(1L, 30000L)).thenReturn(false);
 
@@ -122,7 +150,7 @@ class InventoryServiceTest {
 
     @Test
     void updateVenueCapacity_smallerThanEvent_throwsConflict() {
-        Venue venue = new Venue(1L, "Stadion Tehelne Pole", "Bratislava", 22500L);
+        Venue venue = venue();
         when(venueRepository.findById(1L)).thenReturn(Optional.of(venue));
         when(eventRepository.existsByVenue_IdAndTotalCapacityGreaterThan(1L, 100L)).thenReturn(true);
 
@@ -147,5 +175,16 @@ class InventoryServiceTest {
                 .isInstanceOf(IllegalArgumentException.class);
 
         verify(venueRepository, never()).save(any());
+    }
+
+    private static Venue venue() {
+        return Venue.builder().id(1L).name("Tehelné pole").address("Viktora Tegelhoffa 4")
+                .city("Bratislava").country("SK").totalCapacity(22500L).build();
+    }
+
+    private static Event event(Venue venue, long leftCapacity) {
+        return Event.builder().id(1L).name("Northbound Echoes").category(EventCategory.CONCERT)
+                .startsAt(LocalDateTime.of(2027, 6, 12, 19, 30)).venue(venue)
+                .totalCapacity(22000L).leftCapacity(leftCapacity).ticketPrice(new BigDecimal("99.99")).build();
     }
 }

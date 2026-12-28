@@ -27,19 +27,24 @@ Client --> API Gateway :8090   (the only public entry point)
        | Kafka          | REST
        v                |
      order -------------+
-       |
-       v
-   MySQL :3306
+
+MySQL :3306, one schema and one user per service:
+  inventory  (inventory_svc)  venues, events, capacity
+  booking    (booking_svc)    customers
+  orders     (order_svc)      orders
 ```
+
+Each service owns its data: its database user can only reach its own schema, and there are no
+foreign keys between schemas. Services share data only through REST calls and Kafka events.
 
 ## Services
 
-| Service           | Port            | Description                                                         |
-|-------------------|-----------------|---------------------------------------------------------------------|
-| apigateway        | 8090 (public)   | routing, JWT checks, role-based access, circuit breaker, Swagger UI |
-| inventory-service | 8080 (internal) | venues, events and remaining capacity                               |
-| booking-service   | 8081 (internal) | takes the customer from the JWT, checks tickets, publishes to Kafka |
-| order-service     | 8082 (internal) | consumes booking events, updates inventory, saves orders            |
+| Service           | Port            | Database schema | Description                                                         |
+|-------------------|-----------------|-----------------|---------------------------------------------------------------------|
+| apigateway        | 8090 (public)   | none            | routing, JWT checks, role-based access, circuit breaker, Swagger UI |
+| inventory-service | 8080 (internal) | `inventory`     | venues, events and remaining capacity                               |
+| booking-service   | 8081 (internal) | `booking`       | takes the customer from the JWT, checks tickets, publishes to Kafka |
+| order-service     | 8082 (internal) | `orders`        | consumes booking events, updates inventory, saves orders            |
 
 In Docker, only the gateway is reachable from outside. The services talk to each other on
 Docker's internal network.
@@ -48,7 +53,7 @@ Docker's internal network.
 
 - Java 21, Spring Boot 4, Maven (multi-module)
 - Spring Cloud Gateway (Server MVC), Resilience4j
-- Spring Data JPA, MySQL, Flyway
+- Spring Data JPA, MySQL 8.4, Flyway
 - Spring Kafka
 - OpenTelemetry, Grafana LGTM (Grafana, Tempo, Prometheus)
 - Spring Security OAuth2 Resource Server, Keycloak 26.8.4 (with its own MySQL 8.4 database)
@@ -74,7 +79,8 @@ Docker's internal network.
 | Rate limiting            | 5 bookings per user per minute at the gateway (Bucket4j); 429 `ProblemDetail` with `Retry-After` |
 | Login protection         | Keycloak temporarily locks an account after 5 failed logins (1 minute, growing up to 15), or for 1 minute after two failed logins less than a second apart (brute-force protection); passwords need 12+ characters and must differ from the username; login and admin events are recorded |
 | Security log             | every 401 and 403 at the gateway is logged to the `SECURITY` logger with user, method, path and IP; line breaks are stripped so nobody can fake log lines |
-| Database migrations      | Flyway creates the tables and inserts sample data on startup               |
+| Database per service     | one schema and one MySQL user per service; each user can only reach its own schema |
+| Database migrations      | each service's Flyway creates its own tables and sample data on startup    |
 | API documentation        | Swagger UI per service and aggregated in the gateway                       |
 | Automated tests and CI   | unit, controller and Testcontainers tests run on every push                |
 | Distributed tracing      | one booking = one trace across all services and Kafka (OpenTelemetry)      |
@@ -99,6 +105,11 @@ On Windows PowerShell: `Copy-Item .env.example .env`
 For anything other than local testing, replace every `change-me` value in `.env` with a strong
 one. `.env` is in `.gitignore`, so it is never committed.
 
+`INVENTORY_DB_PASSWORD`, `BOOKING_DB_PASSWORD` and `ORDER_DB_PASSWORD` are the passwords of the
+three service users (`inventory_svc`, `booking_svc`, `order_svc`). Avoid `$` in `.env` values, because
+Compose reads it as the start of a variable. They are applied only when MySQL starts with an empty
+volume, so changing them later means resetting the MySQL data (see below).
+
 `DEMO_USER_PASSWORD` must be at least 12 characters and differ from the username, because the
 realm has a password policy. Otherwise the realm import fails and Keycloak has no
 `ticketing-security-realm`.
@@ -119,6 +130,19 @@ docker compose up -d
 This deletes only local Keycloak data (users, sessions); the realm file recreates it.
 `scripts/smoke-test.ps1` (see [Tests](#tests)) tells you when this is needed.
 
+**Database per service.** Older checkouts kept every table in one `ticketing` database. MySQL
+creates the new schemas and users only when it starts with an empty volume, so reset the main
+MySQL data once. Add the three `*_DB_PASSWORD` lines from `.env.example` to your `.env` first, then:
+
+```powershell
+docker compose down -v
+docker compose up -d --build
+```
+
+`-v` deletes the MySQL volumes (`db-data`, `db-logs`): the local venues, events, customers and
+orders. Flyway recreates the sample data. Keycloak's data is a folder (`volume-data/`), not a
+volume, so it stays. The smoke test's first check fails until this is done.
+
 ### Option 1: services in the IDE
 
 Start only the infrastructure (MySQL, ZooKeeper, Kafka, Kafka UI, Schema Registry, Keycloak with
@@ -136,23 +160,32 @@ docker compose logs -f keycloak
 
 Then start the services from the IDE in this order:
 
-1. inventory-service (Flyway creates the tables and the sample data)
+1. inventory-service
 2. booking-service
 3. order-service
 4. apigateway
 
-The services read the database login from environment variables. In each run configuration of
-inventory, booking and order service, set `DB_USERNAME=ticketing;DB_PASSWORD=<DB_PASSWORD from .env>`.
+Each service's Flyway creates its own tables and sample data on startup. The services read the
+database login from environment variables; set these in the run configurations:
+
+| Run configuration | Environment variables                                              |
+|-------------------|--------------------------------------------------------------------|
+| inventory-service | `DB_USERNAME=inventory_svc;DB_PASSWORD=<INVENTORY_DB_PASSWORD from .env>` |
+| booking-service   | `DB_USERNAME=booking_svc;DB_PASSWORD=<BOOKING_DB_PASSWORD from .env>`     |
+| order-service     | `DB_USERNAME=order_svc;DB_PASSWORD=<ORDER_DB_PASSWORD from .env>`         |
 
 ### Sample data
 
 Flyway inserts this data, so you can book tickets right away:
 
-| Table    | id | Data                                            |
-|----------|----|-------------------------------------------------|
-| venue    | 1  | Stadion Tehelne Pole, Bratislava (22,500 seats) |
-| event    | 1  | BMTH Concert, 22,000 tickets, 99.99 per ticket  |
-| customer | 1  | Jozko Mrkvicka, linked to the Keycloak user `demo-user` |
+| Schema    | Data                                                                          |
+|-----------|-------------------------------------------------------------------------------|
+| inventory | 11 real venues in Slovakia and Czechia and 12 invented events in 2027 (concerts, sport, theatre, festivals) |
+| inventory | event 1: Northbound Echoes at Tehelné pole, Bratislava: 22,000 tickets, 99.99 per ticket |
+| booking   | customer 1: Jozko Mrkvicka, linked to the Keycloak user `demo-user`           |
+| orders    | empty until the first booking                                                 |
+
+The venues are real places; the events, dates and prices are made up for the demo.
 
 ### Option 2: everything in Docker
 
@@ -351,12 +384,13 @@ How the trace ID travels between services:
 | Type        | Where             | What it covers                                              | Needs Docker |
 |-------------|-------------------|-------------------------------------------------------------|--------------|
 | Unit        | inventory, booking, order | service logic with JUnit 5 and Mockito                     | no           |
-| Integration | inventory         | real MySQL via Testcontainers, Flyway migrations, queries   | yes          |
+| Integration | inventory, booking, order | real MySQL 8.4 via Testcontainers: each service's own Flyway migrations and queries | yes |
+| Ownership   | inventory         | runs the real MySQL init script; each service user reaches only its own schema | yes |
 | Controller  | booking           | HTTP status codes, JSON, validation, 401 without a token    | no           |
 | Unit        | gateway           | `Role` enum and the Keycloak role converter                  | no           |
 | Security    | gateway           | every access rule (401 / 403) with fake tokens               | no           |
 | Rate limit  | gateway           | the per-user booking limit and its 429 `ProblemDetail`       | no           |
-| Smoke       | `scripts/smoke-test.ps1` | the running stack end to end: realm hardening, 401/403, ticket limit, rate limit, security log, capacity | needs the running stack |
+| Smoke       | `scripts/smoke-test.ps1` | the running stack end to end: schema ownership, realm hardening, 401/403, catalogue, ticket limit, rate limit, security log, capacity | needs the running stack |
 
 The integration tests also run 30 bookings in parallel against the same event to check that
 the capacity update never oversells. The booking controller test also checks that more than
@@ -398,8 +432,9 @@ Windows (PowerShell):
 
 ## Known trade-offs
 
-- **Shared database:** all services use one MySQL database (`ticketing`). In a real microservice
-  setup, each service would own its database.
+- **One MySQL server:** each service owns its schema and user, but all three schemas run on the
+  same MySQL server, so they share its uptime and resources. In production you would give each
+  service its own database server (or managed instance) once the load or the teams grow.
 - **Booking is confirmed before the order is processed:** the booking service answers right after
   publishing the Kafka event. If the event sells out before the order service handles it, the
   order is rejected, but the client has already received a success response.
@@ -435,3 +470,4 @@ Windows (PowerShell):
 - [x] Production foundations: health checks, non-root containers, HTTP timeouts, pinned images, `ErrorCode` enum
 - [x] Role-based access with a `Role` enum, customer taken from the JWT, issuer and audience checks, services reachable only through the gateway
 - [x] OWASP hardening: rate limiting, ticket limit, Keycloak brute-force protection and password policy, login events, security log, Keycloak 26 upgrade
+- [x] Database per service: own schema, user and Flyway history per service, MySQL 8.4, an event catalogue with real venues
