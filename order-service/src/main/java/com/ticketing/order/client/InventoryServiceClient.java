@@ -1,21 +1,20 @@
 package com.ticketing.order.client;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 @Service
 public class InventoryServiceClient {
 
-    private final RestClient restClient;
+    // Sends order-service's own token with every call, see InventoryClientConfig
+    private final RestClient inventoryRestClient;
 
-    public InventoryServiceClient(RestClient.Builder builder,
-                                  @Value("${inventory.service.url}") String inventoryServiceUrl) {
-        this.restClient = builder.baseUrl(inventoryServiceUrl).build();
+    public InventoryServiceClient(RestClient inventoryRestClient) {
+        this.inventoryRestClient = inventoryRestClient;
     }
 
     public void updateInventory(final Long eventId, final Long ticketCount) {
-        restClient.put()
+        inventoryRestClient.put()
                 .uri("/event/{eventId}/capacity/{capacity}", eventId, ticketCount)
                 .retrieve()
                 .toBodilessEntity();

@@ -87,4 +87,29 @@ class OrderServiceTest {
 
         verifyNoInteractions(orderRepository);
     }
+
+    // A refused token is our setup's fault, not a sold-out event: Kafka must retry instead of dropping the order
+    @Test
+    void orderEvent_inventoryRejectsServiceToken_isRetriedNotRejected() {
+        doThrow(new HttpClientErrorException(HttpStatus.UNAUTHORIZED))
+                .when(inventoryServiceClient).updateInventory(1L, 2L);
+
+        assertThatThrownBy(() -> orderService.orderEvent(bookingEvent()))
+                .isInstanceOfSatisfying(HttpClientErrorException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED));
+
+        verifyNoInteractions(orderRepository);
+    }
+
+    @Test
+    void orderEvent_inventoryForbidsServiceToken_isRetriedNotRejected() {
+        doThrow(new HttpClientErrorException(HttpStatus.FORBIDDEN))
+                .when(inventoryServiceClient).updateInventory(1L, 2L);
+
+        assertThatThrownBy(() -> orderService.orderEvent(bookingEvent()))
+                .isInstanceOfSatisfying(HttpClientErrorException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+
+        verifyNoInteractions(orderRepository);
+    }
 }
