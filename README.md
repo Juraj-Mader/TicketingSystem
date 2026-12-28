@@ -180,8 +180,9 @@ database login from environment variables; set these in the run configurations:
 | booking-service   | `DB_USERNAME=booking_svc;DB_PASSWORD=<BOOKING_DB_PASSWORD from .env>`     |
 | order-service     | `DB_USERNAME=order_svc;DB_PASSWORD=<ORDER_DB_PASSWORD from .env>;ORDER_SERVICE_CLIENT_SECRET=<from .env>` |
 
-order-service needs its client secret to get a token for inventory. Without it, inventory
-answers 401 and the order is retried and logged as an error, not marked sold out.
+order-service needs its client secret to get a token for inventory. Without it, Keycloak refuses
+the token request: the order is logged as an error and retried (see below) until the secret is
+set, never marked sold out.
 
 ### Sample data
 
@@ -273,6 +274,12 @@ Inventory checks tokens itself too, so a request that skips the gateway is still
 It accepts tokens meant for `ticketing-api` (passed on by the gateway) and for
 `inventory-service` (order-service's own). order-service gets its token with client
 credentials, keeps it until it expires, and sends it with every capacity update.
+
+If the token is refused (401 or 403) or Keycloak cannot issue one, order-service retries the
+booking with a growing pause (1 s, 2 s, 4 s, … at most 30 s) until it works, because a person has
+to fix the cause and the booking must not be lost. Orders behind it on the same partition wait
+meanwhile. Any other failure keeps Spring Kafka's default: 10 quick attempts, then the record is
+skipped (Part 4 replaces this with an outbox and a dead-letter topic).
 
 ### Get a token in Postman
 
