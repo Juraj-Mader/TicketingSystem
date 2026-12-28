@@ -11,6 +11,8 @@ import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 
 import java.io.IOException;
@@ -20,12 +22,14 @@ import java.util.Base64;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 // Runs the real client wiring against a tiny local server that plays both Keycloak's token endpoint and inventory.
 // Like the Kafka listener in production, the calls run outside any HTTP request.
 class InventoryServiceClientTest {
 
     private static final String CLIENT_SECRET = "test-secret";
+    private static final String BOOKING_ID = "0b6f6f62-4f7e-4c3a-9d0e-3c5b9a1d2e11";
 
     private HttpServer server;
     private final AtomicInteger tokenRequests = new AtomicInteger();
@@ -33,6 +37,9 @@ class InventoryServiceClientTest {
     private volatile String tokenRequestAuthorization;
     private volatile String inventoryAuthorization;
     private volatile String inventoryPath;
+    private volatile String inventoryMethod;
+    private volatile String inventoryBody;
+    private volatile int inventoryStatus = 201;
 
     private InventoryServiceClient client;
 
@@ -49,7 +56,9 @@ class InventoryServiceClientTest {
         server.createContext("/api/v1/inventory", exchange -> {
             inventoryAuthorization = exchange.getRequestHeaders().getFirst("Authorization");
             inventoryPath = exchange.getRequestURI().getPath();
-            respond(exchange, 200, "");
+            inventoryMethod = exchange.getRequestMethod();
+            inventoryBody = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            respond(exchange, inventoryStatus, inventoryStatus < 300 ? "{}" : "{\"code\":\"X\"}");
         });
         server.start();
 
@@ -74,10 +83,13 @@ class InventoryServiceClientTest {
     }
 
     @Test
-    void updateInventory_sendsServiceToken() {
-        client.updateInventory(1L, 2L);
+    void reserve_postsBookingIdAndTicketsWithServiceToken() {
+        ReservationOutcome outcome = client.reserve(1L, BOOKING_ID, 2L);
 
-        assertThat(inventoryPath).isEqualTo("/api/v1/inventory/event/1/capacity/2");
+        assertThat(outcome).isEqualTo(ReservationOutcome.RESERVED);
+        assertThat(inventoryMethod).isEqualTo("POST");
+        assertThat(inventoryPath).isEqualTo("/api/v1/inventory/event/1/reservations");
+        assertThat(inventoryBody).contains("\"bookingId\":\"" + BOOKING_ID + "\"").contains("\"tickets\":2");
         assertThat(inventoryAuthorization).isEqualTo("Bearer service-token-1");
         assertThat(tokenRequestBody).contains("grant_type=client_credentials");
         assertThat(tokenRequestAuthorization).isEqualTo("Basic " + Base64.getEncoder()
@@ -86,11 +98,39 @@ class InventoryServiceClientTest {
 
     @Test
     void token_isCachedAcrossCalls() {
-        client.updateInventory(1L, 2L);
-        client.updateInventory(3L, 1L);
+        client.reserve(1L, BOOKING_ID, 2L);
+        client.reserve(3L, BOOKING_ID, 1L);
 
         assertThat(tokenRequests).hasValue(1);
         assertThat(inventoryAuthorization).isEqualTo("Bearer service-token-1");
+    }
+
+    // An existing reservation (200) counts as reserved too: that booking already has its tickets
+    @Test
+    void reserve_alreadyReserved_isReserved() {
+        inventoryStatus = 200;
+        assertThat(client.reserve(1L, BOOKING_ID, 2L)).isEqualTo(ReservationOutcome.RESERVED);
+    }
+
+    @Test
+    void reserve_mapsRejections() {
+        inventoryStatus = 409;
+        assertThat(client.reserve(1L, BOOKING_ID, 2L)).isEqualTo(ReservationOutcome.SOLD_OUT);
+        inventoryStatus = 404;
+        assertThat(client.reserve(1L, BOOKING_ID, 2L)).isEqualTo(ReservationOutcome.EVENT_NOT_FOUND);
+        inventoryStatus = 400;
+        assertThat(client.reserve(1L, BOOKING_ID, 2L)).isEqualTo(ReservationOutcome.INVALID_REQUEST);
+    }
+
+    // Inventory down or our token refused: not an answer about the booking, so it fails and Kafka retries
+    @Test
+    void reserve_serverErrorOrRefusedToken_throws() {
+        inventoryStatus = 503;
+        assertThatThrownBy(() -> client.reserve(1L, BOOKING_ID, 2L)).isInstanceOf(HttpServerErrorException.class);
+        inventoryStatus = 401;
+        assertThatThrownBy(() -> client.reserve(1L, BOOKING_ID, 2L)).isInstanceOf(HttpClientErrorException.class);
+        inventoryStatus = 403;
+        assertThatThrownBy(() -> client.reserve(1L, BOOKING_ID, 2L)).isInstanceOf(HttpClientErrorException.class);
     }
 
     private static void respond(HttpExchange exchange, int status, String body) throws IOException {

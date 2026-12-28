@@ -8,6 +8,9 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.util.backoff.BackOff;
 import org.springframework.util.backoff.BackOffExecution;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.jdbc.CannotGetJdbcConnectionException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,7 +31,27 @@ class OrderErrorHandlerConfigTest {
                 new ClientAuthorizationException(new OAuth2Error("invalid_client"), "inventory")));
     }
 
-    // Everything else keeps Spring Kafka's default handling
+    // Inventory or the database down: the booking waits (PENDING) and resolves once they are back
+    @Test
+    void inventoryOrDatabaseUnavailable_isRetriedWithoutLimit() {
+        assertKeepsRetrying(listenerFailure(new HttpServerErrorException(HttpStatus.SERVICE_UNAVAILABLE)));
+        assertKeepsRetrying(listenerFailure(new ResourceAccessException("Connection refused")));
+        assertKeepsRetrying(listenerFailure(new CannotGetJdbcConnectionException("database down")));
+    }
+
+    // Anything unexpected: 6 attempts (1 s, 2 s, 4 s, 8 s, 16 s apart), then the dead-letter topic
+    @Test
+    void otherFailures_retrySixTimesThenDeadLetter() {
+        BackOffExecution execution = OrderErrorHandlerConfig.defaultBackOff().start();
+        assertThat(execution.nextBackOff()).isEqualTo(1_000L);
+        assertThat(execution.nextBackOff()).isEqualTo(2_000L);
+        assertThat(execution.nextBackOff()).isEqualTo(4_000L);
+        assertThat(execution.nextBackOff()).isEqualTo(8_000L);
+        assertThat(execution.nextBackOff()).isEqualTo(16_000L);
+        assertThat(execution.nextBackOff()).isEqualTo(BackOffExecution.STOP);
+    }
+
+    // Everything else gets the handler's default back-off (null here)
     @Test
     void otherFailures_useTheDefault() {
         assertThat(OrderErrorHandlerConfig.backOffFor(listenerFailure(new IllegalStateException("boom")))).isNull();

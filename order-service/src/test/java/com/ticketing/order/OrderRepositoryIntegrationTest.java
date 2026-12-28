@@ -15,7 +15,7 @@ import java.math.BigDecimal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 // Runs order-service's own Flyway migrations against a real MySQL (Kafka listener off: no broker here)
-@SpringBootTest(properties = "spring.kafka.listener.auto-startup=false")
+@SpringBootTest(properties = {"spring.kafka.listener.auto-startup=false", "outbox.relay.enabled=false"})
 @Testcontainers
 class OrderRepositoryIntegrationTest {
 
