@@ -34,13 +34,7 @@ public class InventoryService {
     public List<EventInventoryResponse> getAllEvents() {
         final List<Event> events = eventRepository.findAll();
 
-        return events.stream().map(event -> EventInventoryResponse.builder()
-                .eventId(event.getId())
-                .event(event.getName())
-                .capacity(event.getLeftCapacity())
-                .venue(event.getVenue())
-                .ticketPrice(event.getTicketPrice())
-                .build()).collect(Collectors.toList());
+        return events.stream().map(InventoryService::toResponse).collect(Collectors.toList());
     }
 
     public VenueInventoryResponse getVenueInformation(final Long venueId) {
@@ -50,6 +44,9 @@ public class InventoryService {
         return VenueInventoryResponse.builder()
                 .venueId(venue.getId())
                 .venueName(venue.getName())
+                .address(venue.getAddress())
+                .city(venue.getCity())
+                .country(venue.getCountry())
                 .totalCapacity(venue.getTotalCapacity())
                 .build();
     }
@@ -59,9 +56,15 @@ public class InventoryService {
         final Event event = eventRepository.findById(eventId)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.EVENT_NOT_FOUND, "Event not found: " + eventId));
 
+        return toResponse(event);
+    }
+
+    private static EventInventoryResponse toResponse(final Event event) {
         return EventInventoryResponse.builder()
                 .eventId(event.getId())
                 .event(event.getName())
+                .category(event.getCategory())
+                .startsAt(event.getStartsAt())
                 .capacity(event.getLeftCapacity())
                 .venue(event.getVenue())
                 .ticketPrice(event.getTicketPrice())

@@ -1,6 +1,7 @@
 package com.ticketing.inventory;
 
 import com.ticketing.inventory.entity.Event;
+import com.ticketing.inventory.entity.EventCategory;
 import com.ticketing.inventory.exception.CapacityConflictException;
 import com.ticketing.inventory.exception.NotEnoughTicketsException;
 import com.ticketing.inventory.repository.EventRepository;
@@ -16,6 +17,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mysql.MySQLContainer;
 
 import java.util.ArrayList;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -33,7 +35,7 @@ class InventoryIntegrationTest {
 
     @Container
     @ServiceConnection
-    static MySQLContainer mysql = new MySQLContainer("mysql:8.3.0");
+    static MySQLContainer mysql = new MySQLContainer("mysql:8.4.13");
 
     @Autowired
     private InventoryService inventoryService;
@@ -55,8 +57,22 @@ class InventoryIntegrationTest {
     void flywayMigrations_loadSampleData() {
         Event event = eventRepository.findById(1L).orElseThrow();
 
-        assertThat(event.getName()).isEqualTo("BMTH Concert");
-        assertThat(event.getVenue().getName()).isEqualTo("Stadion Tehelne Pole");
+        assertThat(event.getName()).isEqualTo("Northbound Echoes");
+        assertThat(event.getCategory()).isEqualTo(EventCategory.CONCERT);
+        assertThat(event.getStartsAt()).isEqualTo(LocalDateTime.of(2027, 6, 12, 19, 30));
+        assertThat(event.getVenue().getName()).isEqualTo("Tehelné pole");
+        assertThat(event.getVenue().getCity()).isEqualTo("Bratislava");
+        assertThat(event.getVenue().getCountry()).isEqualTo("SK");
+    }
+
+    @Test
+    void catalogue_has12EventsWithinVenueCapacity() {
+        List<Event> events = eventRepository.findAll();
+
+        assertThat(events).hasSize(12);
+        assertThat(venueRepository.count()).isEqualTo(11);
+        assertThat(events).allSatisfy(event ->
+                assertThat(event.getTotalCapacity()).isLessThanOrEqualTo(event.getVenue().getTotalCapacity()));
     }
 
     @Test

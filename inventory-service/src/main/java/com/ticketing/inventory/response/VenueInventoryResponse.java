@@ -12,5 +12,8 @@ import lombok.NoArgsConstructor;
 public class VenueInventoryResponse {
     private Long venueId;
     private String venueName;
+    private String address;
+    private String city;
+    private String country;
     private Long totalCapacity;
 }
