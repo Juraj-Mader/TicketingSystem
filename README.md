@@ -72,7 +72,7 @@ Docker's internal network.
 | Request validation       | `@Valid` with `@NotNull` and `@Positive` on the booking request            |
 | Ticket limit             | at most 10 tickets per booking (`@Max` on the booking request)             |
 | Rate limiting            | 5 bookings per user per minute at the gateway (Bucket4j); 429 `ProblemDetail` with `Retry-After` |
-| Login protection         | Keycloak temporarily locks an account after 5 failed logins (1 minute, growing up to 15; brute-force protection); passwords need 12+ characters and must differ from the username; login and admin events are recorded |
+| Login protection         | Keycloak temporarily locks an account after 5 failed logins (1 minute, growing up to 15), or for 1 minute after two failed logins less than a second apart (brute-force protection); passwords need 12+ characters and must differ from the username; login and admin events are recorded |
 | Security log             | every 401 and 403 at the gateway is logged to the `SECURITY` logger with user, method, path and IP; line breaks are stripped so nobody can fake log lines |
 | Database migrations      | Flyway creates the tables and inserts sample data on startup               |
 | API documentation        | Swagger UI per service and aggregated in the gateway                       |
@@ -100,12 +100,15 @@ For anything other than local testing, replace every `change-me` value in `.env`
 one. `.env` is in `.gitignore`, so it is never committed.
 
 `DEMO_USER_PASSWORD` must be at least 12 characters and differ from the username, because the
-realm has a password policy. Otherwise Keycloak rejects the demo user on import.
+realm has a password policy. Otherwise the realm import fails and Keycloak has no
+`ticketing-security-realm`.
 
 ### Upgrading from an older checkout
 
 Keycloak imports the realm file only on its very first start. If your Keycloak data was created
-before the brute-force protection, password policy and Keycloak 26 upgrade, start it fresh once:
+before the brute-force protection, password policy and Keycloak 26 upgrade, start it fresh once.
+First make sure `DEMO_USER_PASSWORD` in your `.env` has at least 12 characters (older `.env`
+files used `change-me`), then:
 
 ```powershell
 docker compose down
@@ -197,8 +200,9 @@ Tokens must be issued by this realm (`iss`) and meant for this API (`aud: ticket
 A missing or invalid token returns 401; a valid token without the right role returns 403.
 
 Each user can send at most 5 booking requests per minute. The limit refills gradually (one
-request every 12 seconds), counts every booking request including rejected ones, and lives in
-the gateway's memory. The 6th request in a minute gets 429 with a `Retry-After` header.
+request every 12 seconds), also counts requests the booking service rejects (for example 400
+or 409), and lives in the gateway's memory. Requests stopped by the gateway itself (401, 403,
+429) don't count. The 6th request in a minute gets 429 with a `Retry-After` header.
 
 ### Get a token in Postman
 
@@ -222,6 +226,7 @@ As the admin machine: Grant type `Client Credentials`, the same Access Token URL
 ### Get tokens in PowerShell
 
 ```powershell
+Set-ExecutionPolicy -Scope Process Bypass   # Windows blocks scripts by default; this allows them in this window only
 . .\scripts\dev-tokens.ps1
 ```
 
@@ -321,7 +326,8 @@ WARN ... SECURITY : status=403 user=587300de-... method=POST path=/api/v1/bookin
 ```
 
 Keycloak records login events (including failed logins and lockouts) and admin events. You can
-see them in the admin console under **Events**, and they are kept for 30 days.
+see them in the admin console under **Events**. Login events are kept for 30 days; admin events
+are kept until you clear them.
 
 ### Distributed tracing
 
@@ -360,8 +366,11 @@ Run the smoke test against the running stack (`docker compose up -d --build` fir
 60 seconds once so the rate limit is full, and prints `PASS` or `FAIL` per check:
 
 ```powershell
-.\scripts\smoke-test.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\smoke-test.ps1
 ```
+
+`-ExecutionPolicy Bypass` lets this one run through even though Windows blocks scripts by
+default; it changes no settings.
 
 Run all tests (Docker Desktop must be running, the rest of the stack does not):
 
@@ -406,6 +415,9 @@ Windows (PowerShell):
   client-credentials tokens between services or mTLS.
 - **Rate limits live in memory:** each gateway instance counts on its own, and a restart resets
   the counts. With several gateway instances, the buckets would need a shared store such as Redis.
+- **Lockouts can be triggered by others:** brute-force protection locks by username, so anyone who
+  knows a username (for example a published demo login) can keep that account temporarily locked
+  with wrong passwords. Real systems add CAPTCHAs or IP-based limits in front of the login page.
 
 ## Roadmap
 
