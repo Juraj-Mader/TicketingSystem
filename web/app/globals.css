@@ -182,3 +182,32 @@
     display: none;
   }
 }
+
+/* ---------- The 3D ticket's shape: two notches at the stub and a dashed tear line ---------- */
+@layer components {
+  .ticket-shape {
+    --notch: 0.62em;
+    --stub: 72%;
+    position: relative;
+    border-radius: 0.8em;
+    -webkit-mask:
+      radial-gradient(circle at var(--stub) 0, transparent var(--notch), #000 calc(var(--notch) + 0.5px)) top / 100% 51% no-repeat,
+      radial-gradient(circle at var(--stub) 100%, transparent var(--notch), #000 calc(var(--notch) + 0.5px)) bottom / 100% 51% no-repeat;
+    mask:
+      radial-gradient(circle at var(--stub) 0, transparent var(--notch), #000 calc(var(--notch) + 0.5px)) top / 100% 51% no-repeat,
+      radial-gradient(circle at var(--stub) 100%, transparent var(--notch), #000 calc(var(--notch) + 0.5px)) bottom / 100% 51% no-repeat;
+  }
+  .ticket-shape::before {
+    content: "";
+    position: absolute;
+    left: var(--stub);
+    top: 0.9em;
+    bottom: 0.9em;
+    border-left: 2px dashed color-mix(in srgb, currentColor 22%, transparent);
+  }
+}
+
+/* Header offset: the fixed header's height (demo strip + bar); the header updates it */
+:root {
+  --header-offset: 100px;
+}

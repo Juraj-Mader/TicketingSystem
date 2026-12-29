@@ -2,6 +2,10 @@ import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans, Martian_Mono } from "next/font/google";
 import { getLocale } from "@/lib/locale";
 import { locales } from "@/lib/i18n";
+import { getMessages } from "@/lib/messages";
+import { I18nProvider } from "@/components/providers/I18nProvider";
+import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
 import "../globals.css";
 
 const martian = Martian_Mono({
@@ -33,9 +37,18 @@ export async function generateStaticParams() {
 
 export default async function LocaleLayout({ children }: LayoutProps<"/[locale]">) {
   const locale = await getLocale();
+  const messages = getMessages(locale);
   return (
     <html lang={locale} className={`${martian.variable} ${plex.variable}`}>
-      <body>{children}</body>
+      <body className="flex min-h-svh flex-col">
+        <I18nProvider locale={locale} messages={messages}>
+          <Header />
+          <main id="main" className="flex-1">
+            {children}
+          </main>
+          <Footer locale={locale} m={messages} />
+        </I18nProvider>
+      </body>
     </html>
   );
 }
