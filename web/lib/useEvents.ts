@@ -28,3 +28,26 @@ export function useEvents(initial: EventInventory[]): EventInventory[] {
   }, []);
   return events;
 }
+
+// One event, kept up to date the same way
+export function useEvent(initial: EventInventory): EventInventory {
+  const [event, setEvent] = useState(initial);
+  useEffect(() => {
+    let alive = true;
+    const load = () => {
+      getApi()
+        .getEvent(initial.eventId)
+        .then((e) => alive && setEvent(e))
+        .catch(() => {
+          // keep what is shown
+        });
+    };
+    load();
+    window.addEventListener(BOOKINGS_CHANGED, load);
+    return () => {
+      alive = false;
+      window.removeEventListener(BOOKINGS_CHANGED, load);
+    };
+  }, [initial.eventId]);
+  return event;
+}
