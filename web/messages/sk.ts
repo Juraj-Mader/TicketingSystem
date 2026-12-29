@@ -91,8 +91,8 @@ const sk: Messages = {
   },
   eventsPage: {
     kicker: "Podujatia",
-    title: "Všetky termíny v predaji.",
-    lead: "Koncerty, šport, divadlo a festivaly na Slovensku a v Česku. Filtrujte podľa toho, čo, kde a kedy.",
+    title: "Všetky podujatia.",
+    lead: "Koncerty, šport, divadlo a festivaly na Slovensku a v Česku. Filtrujte podľa kategórie, mesta alebo dátumu.",
     category: "Kategória",
     allCategories: "Všetky",
     city: "Mesto",
@@ -127,10 +127,10 @@ const sk: Messages = {
     signOut: "Odhlásiť",
     signIn: {
       title: "Na rezerváciu sa prihláste",
-      text: "Rezervácie sa vedú pod zákazníckym účtom. Táto ukážka má jedného spoločného ukážkového zákazníka, takže nič nevypĺňate.",
+      text: "Ukážka má jedného spoločného zákazníka, takže nič nevypĺňate.",
       button: "Vstúpiť do ukážky",
       cancel: "Zrušiť",
-      note: "Žiadne heslo, žiadne osobné údaje. V skutočnom systéme je to prihlásenie cez Keycloak.",
+      note: "Bez hesla a bez osobných údajov.",
     },
     pending: "Rezervácia prijatá. Berieme vaše miesta…",
     confirmed: "Potvrdené. Vstupenky nájdete v Mojich vstupenkách.",
@@ -156,10 +156,10 @@ const sk: Messages = {
   },
   myTickets: {
     kicker: "Moje vstupenky",
-    title: "Vaše rezervácie, najnovšie prvé.",
-    lead: "Všetky rezervácie, ktoré ste v tejto ukážke urobili, so stavom, ktorý im dal backend. Čakajúce rezervácie sa aktualizujú samy.",
+    title: "Vaše rezervácie.",
+    lead: "Všetko, čo ste si v tejto ukážke rezervovali, od najnovších.",
     signInTitle: "Prihláste sa a uvidíte svoje vstupenky",
-    signInText: "Rezervácie patria k zákazníckemu účtu. Ukážka má jedného spoločného zákazníka, takže prihlásenie je jedno kliknutie.",
+    signInText: "Ukážka má jedného spoločného zákazníka, takže stačí jedno kliknutie.",
     signInButton: "Prihlásiť sa (demo)",
     emptyTitle: "Zatiaľ žiadne rezervácie",
     emptyText: "Vyberte si podujatie a zarezervujte miesto. Do sekundy sa objaví tu.",
@@ -207,7 +207,7 @@ const sk: Messages = {
   },
   footer: {
     summary:
-      "Predaj vstupeniek, ktorý každé miesto započíta práve raz. Portfóliový projekt postavený na mikroslužbách v Jave.",
+      "Ukážkový predaj vstupeniek. Môj portfóliový projekt s backendom v Jave.",
     contact: "Kontakt",
     contactForm: "Napíšte nám",
     explore: "Preskúmať",

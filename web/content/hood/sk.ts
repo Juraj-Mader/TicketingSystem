@@ -4,12 +4,12 @@ const sk: HoodContent = {
   meta: {
     title: "Pod kapotou",
     description:
-      "Ako backend Perfory v Jave rezervuje miesto práve raz: API brána, tri služby v Spring Boote, Kafka s transakčným outboxom, Keycloak a MySQL.",
+      "Ako backend Perfory v Jave spracuje rezerváciu. Spring Boot, Kafka, Keycloak a MySQL.",
   },
   intro: {
     kicker: "Pod kapotou",
-    title: "Štyri služby za jedným tlačidlom.",
-    lead: "Backend Perfory je systém v Jave, na ktorom som si precvičil komunikáciu medzi službami, zabezpečenú bránu a spoľahlivé posielanie správ. Táto stránka ukazuje, ako ním prechádza rezervácia a čo sa stane, keď niektorá časť zlyhá.",
+    title: "Ako funguje backend.",
+    lead: "Backend som napísal v Jave, aby som sa naučil, ako spolu komunikujú mikroslužby. Tu si pozriete, čo sa deje s rezerváciou a čo sa stane, keď niečo vypadne.",
     github: "Zdrojový kód na GitHube",
     stats: [
       { value: "4", label: "služby v Spring Boote" },
@@ -17,12 +17,12 @@ const sk: HoodContent = {
       { value: "3", label: "databázové schémy" },
       { value: "137", label: "automatických testov" },
     ],
-    demoNote: "Táto stránka beží na ukážkových dátach vo vašom prehliadači, ktoré dodržiavajú rovnaké pravidlá. Prepnutie na skutočnú bránu je pripravené.",
+    demoNote: "Tento web zatiaľ nie je napojený na backend. Beží na ukážkových dátach vo vašom prehliadači a platia v ňom rovnaké pravidlá.",
   },
   architecture: {
     kicker: "Architektúra",
-    title: "Jedny dvere dnu, všetko ostatné súkromné.",
-    lead: "Zvonku je dostupná len brána. Služby sa rozprávajú cez internú sieť Dockeru: REST pre otázky, ktoré potrebujú odpoveď hneď, Kafka pre prácu, ktorá môže chvíľu trvať.",
+    title: "Jeden vstup do systému.",
+    lead: "Zvonku je dostupná len brána. Keď služby potrebujú odpoveď hneď, volajú sa cez REST. Keď to môže počkať, posielajú si správy cez Kafku.",
     swipe: "Potiahnite a uvidíte celý diagram.",
     legendPath: "Cesta rezervácie",
     legendOther: "Ostatné volania",
@@ -66,7 +66,7 @@ const sk: HoodContent = {
   },
   security: {
     kicker: "Bezpečnosť",
-    title: "Kontrola pri dverách a znova vnútri.",
+    title: "Ako je to zabezpečené.",
     items: [
       { title: "Tokeny overené dvakrát", text: "JWT z Keycloaku sa overujú v bráne a znova v službe rezervácií a inventári: podpis, vydavateľ a publikum." },
       { title: "Roly a predvolené zamietnutie", text: "Každá cesta určuje rolu, ktorú potrebuje; čo nie je uvedené, je zamietnuté." },
@@ -79,8 +79,8 @@ const sk: HoodContent = {
   },
   api: {
     kicker: "API a chyby",
-    title: "Malé API, stabilné chybové kódy.",
-    lead: "Každá chyba je ProblemDetail s kódom, na ktorý sa klienti môžu spoľahnúť, aj keď sa zmení text. Tento web každý kód preloží na zrozumiteľnú správu.",
+    title: "Endpointy a chyby.",
+    lead: "Každá chyba má svoj kód a web podľa neho vyberie správu, ktorú uvidíte.",
     endpointsTitle: "Endpointy (všetky cez bránu)",
     columns: { method: "Metóda", path: "Endpoint", what: "Čo robí", role: "Kto" },
     endpoints: [
@@ -109,7 +109,7 @@ const sk: HoodContent = {
   },
   tradeoffs: {
     kicker: "Kompromisy",
-    title: "Čo som (zatiaľ) zámerne nepostavil.",
+    title: "Čo by sa dalo zlepšiť.",
     items: [
       { title: "Krátke okno PENDING", text: "Rezervácia je prijatá skôr, než sú miesta zarezervované, takže klienti sa na výsledok pýtajú. Zvyčajne to trvá oveľa menej ako sekundu." },
       { title: "Jeden server MySQL", text: "Každá služba má vlastnú schému a používateľa, ale zdieľajú jeden server. V produkcii by sa rozdelili." },
@@ -120,8 +120,8 @@ const sk: HoodContent = {
     ],
   },
   cta: {
-    title: "Prečítajte si kód.",
-    text: "Repozitár obsahuje služby, nastavenie Docker Compose, testy a README, ktoré rozoberá všetko vyššie do detailu.",
+    title: "Chcete vidieť kód?",
+    text: "Všetko je na GitHube aj s krátkym návodom, ako si to spustiť.",
     button: "Otvoriť na GitHube",
     events: "Vyskúšať rezerváciu",
   },
