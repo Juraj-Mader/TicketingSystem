@@ -12,6 +12,7 @@ import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.KafkaException;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,11 +35,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mockingDetails;
 
@@ -68,6 +77,10 @@ class BookingMessagingIntegrationTest {
 
     @Autowired
     private BookingResultListener bookingResultListener;
+
+    // Boot registers the template as KafkaTemplate<?, ?>; the typed field below gets the same (spied) bean
+    @MockitoSpyBean
+    private KafkaTemplate<?, ?> spiedKafkaTemplate;
 
     @Autowired
     private KafkaTemplate<String, String> kafkaTemplate;
@@ -117,6 +130,35 @@ class BookingMessagingIntegrationTest {
         assertThat(outboxEventRepository.findById(oldPublished.getId())).isEmpty();
         assertThat(outboxEventRepository.findById(recentPublished.getId())).isPresent();
         assertThat(outboxEventRepository.findById(oldUnpublished.getId())).isPresent();
+    }
+
+    // Kafka is down while the relay sends: new bookings must still be saved at once, not wait for the
+    // relay (its send can hang for seconds) or fail on a lock wait timeout
+    @Test
+    void kafkaDownDuringSend_newOutboxRowsAreNotBlocked() throws Exception {
+        outboxEventRepository.save(outbox("kafka-down-test", "booking-a", "{}", null));
+        CountDownLatch sending = new CountDownLatch(1);
+        CountDownLatch kafkaBack = new CountDownLatch(1);
+        doAnswer(call -> {
+            sending.countDown();
+            kafkaBack.await(20, TimeUnit.SECONDS);
+            return CompletableFuture.failedFuture(new KafkaException("Kafka unreachable"));
+        }).when(kafkaTemplate).send(eq("kafka-down-test"), anyString(), anyString());
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<Integer> relay = executor.submit(() -> outboxRelay.publishBatch());
+            assertThat(sending.await(10, TimeUnit.SECONDS)).isTrue();
+
+            Future<OutboxEvent> newBooking = executor.submit(() ->
+                    outboxEventRepository.save(outbox("booking-events", "booking-b", "{}", null)));
+
+            assertThat(newBooking.get(3, TimeUnit.SECONDS).getId()).isNotNull();
+            kafkaBack.countDown();
+            assertThat(relay.get(30, TimeUnit.SECONDS)).isZero();
+        } finally {
+            kafkaBack.countDown();
+            executor.shutdownNow();
+        }
     }
 
     // ---- results from order-service

@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
@@ -29,7 +30,10 @@ public class OutboxRelay {
                        TransactionTemplate transaction, @Value("${outbox.relay.batch-size:100}") int batchSize) {
         this.repository = repository;
         this.kafkaTemplate = kafkaTemplate;
-        this.transaction = transaction;
+        // READ COMMITTED: the locking read below then locks only the rows it found, not the gap after them,
+        // so new outbox rows (new bookings) never wait for a slow send while Kafka is down
+        this.transaction = new TransactionTemplate(transaction.getTransactionManager());
+        this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         this.batchSize = batchSize;
     }
 
