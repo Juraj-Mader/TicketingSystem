@@ -43,10 +43,10 @@ const sk: HomeContent = {
     kicker: "Ako prebieha rezervácia",
     title: "Vstupenka v štyroch krokoch.",
     items: [
-      { title: "Vyberte si podujatie", text: "Filtrujte podľa mesta, kategórie alebo dátumu. Cenu a voľné miesta vidíte pri každom podujatí.", ticketKicker: "Krok 1 · Výber", stamp: "" },
-      { title: "Prihláste sa", text: "Stačí jedno kliknutie a ste dnu ako ukážkový zákazník. Heslo netreba.", ticketKicker: "Krok 2 · Ukážkový zákazník", stamp: "" },
-      { title: "Rezervujte až desať", text: "Vyberte si počet vstupeniek. Kým sa miesta neobsadia, rezervácia čaká na potvrdenie.", ticketKicker: "Krok 3 · Rezervované", stamp: "ČAKÁ" },
-      { title: "Príde vstupenka", text: "Asi o sekundu ju nájdete v Mojich vstupenkách.", ticketKicker: "Krok 4 · Vstupenka", stamp: "POTVRDENÉ" },
+      { title: "Vyberte si podujatie", text: "Filtrujte podľa mesta, kategórie alebo dátumu. Cenu a voľné miesta vidíte pri každom podujatí.", detail: "12 podujatí v 6 mestách." },
+      { title: "Prihláste sa", text: "Stačí jedno kliknutie a ste dnu ako ukážkový zákazník. Heslo netreba.", detail: "Prihlásenie platí, kým nezatvoríte kartu." },
+      { title: "Rezervujte až desať", text: "Vyberte si počet vstupeniek. Kým sa miesta neobsadia, rezervácia čaká na potvrdenie.", detail: "Najviac 10 vstupeniek naraz." },
+      { title: "Príde vstupenka", text: "Asi o sekundu ju nájdete v Mojich vstupenkách.", detail: "Rezervácie sa ukladajú vo vašom prehliadači." },
     ],
   },
   venues: {
