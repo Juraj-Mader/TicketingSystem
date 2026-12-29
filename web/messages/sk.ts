@@ -40,11 +40,6 @@ const sk: Messages = {
   },
   social: {
     label: "Perfora na sociálnych sieťach",
-    instagram: "Instagram",
-    facebook: "Facebook",
-    tiktok: "TikTok",
-    youtube: "YouTube",
-    spotify: "Spotify",
     github: "Zdrojový kód na GitHube",
   },
   event: {
@@ -214,6 +209,7 @@ const sk: Messages = {
     summary:
       "Predaj vstupeniek, ktorý každé miesto započíta práve raz. Portfóliový projekt postavený na mikroslužbách v Jave.",
     contact: "Kontakt",
+    contactForm: "Napíšte nám",
     explore: "Preskúmať",
     categories: "Kategórie",
     underTheHood: "Pod kapotou",

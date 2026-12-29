@@ -39,11 +39,6 @@ const en = {
   },
   social: {
     label: "Perfora on social media",
-    instagram: "Instagram",
-    facebook: "Facebook",
-    tiktok: "TikTok",
-    youtube: "YouTube",
-    spotify: "Spotify",
     github: "Source code on GitHub",
   },
   event: {
@@ -213,6 +208,7 @@ const en = {
     summary:
       "A ticket shop that counts every seat exactly once. Built as a portfolio project on top of a Java microservice system.",
     contact: "Contact",
+    contactForm: "Write to us",
     explore: "Explore",
     categories: "Categories",
     underTheHood: "Under the hood",

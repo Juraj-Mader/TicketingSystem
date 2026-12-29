@@ -2,7 +2,7 @@ import type { LegalContent } from "./en";
 
 const cs: LegalContent = {
   updated: "Naposledy aktualizováno {date}",
-  placeholderNote: "Údaje o provozovateli v hranatých závorkách jsou zástupné, dokud stránka nebude spuštěna naostro.",
+  fictionalNote: "Perfora je vymyšlená firma pro projekt do portfolia. Za tuto stránku odpovídá její autor.",
   onThisPage: "Na této stránce",
   privacy: {
     title: "Ochrana osobních údajů",
@@ -11,7 +11,7 @@ const cs: LegalContent = {
       {
         heading: "Kdo je odpovědný",
         body: [
-          "Správcem vašich osobních údajů je {operator}, {address}, IČO {companyId}. Kvůli čemukoli v tomto dokumentu nám napište na {email}.",
+          "Perfora není skutečná firma: vznikla pro projekt do portfolia. Za osobní údaje popsané v tomto dokumentu odpovídá autor projektu, {author}. Kvůli čemukoli v tomto dokumentu mu napište přes kontaktní formulář na úvodní stránce.",
         ],
       },
       {
@@ -35,7 +35,7 @@ const cs: LegalContent = {
         heading: "Vaše práva",
         body: [
           "Můžete žádat přístup k údajům, jejich opravu nebo výmaz, omezení zpracování, přenositelnost a můžete vznést námitku proti zpracování na základě oprávněného zájmu. Souhlas můžete kdykoli odvolat, u cookies přes Nastavení cookies v patičce.",
-          "Napište na {email}. Stížnost můžete podat také slovenskému Úradu na ochranu osobných údajov SR nebo českému Úřadu pro ochranu osobních údajů.",
+          "Napište přes kontaktní formulář na úvodní stránce. Stížnost můžete podat také slovenskému Úradu na ochranu osobných údajov SR nebo českému Úřadu pro ochranu osobních údajů.",
         ],
       },
       {
@@ -85,7 +85,7 @@ const cs: LegalContent = {
       {
         heading: "Kód a obsah",
         body: [
-          "Zdrojový kód je na GitHubu; podmínky jeho použití uvádí repozitář. Texty a design této stránky patří {operator}.",
+          "Zdrojový kód je na GitHubu; podmínky jeho použití uvádí repozitář. Texty a design této stránky patří autorovi projektu.",
         ],
       },
       {
@@ -94,7 +94,7 @@ const cs: LegalContent = {
       },
       {
         heading: "Kontakt a právo",
-        body: ["Dotazy posílejte na {email}. Tyto podmínky se řídí slovenským právem."],
+        body: ["Dotazy posílejte přes kontaktní formulář na úvodní stránce. Tyto podmínky se řídí slovenským právem."],
       },
     ],
   },

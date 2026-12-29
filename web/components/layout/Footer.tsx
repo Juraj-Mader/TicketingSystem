@@ -60,9 +60,9 @@ export async function Footer({ locale, m }: { locale: Locale; m: Messages }) {
             <p className="mt-5 text-[0.95rem]">
               <span className="label-mono !text-[0.7rem] text-sage/70">{m.footer.contact}</span>
               <br />
-              <a href={`mailto:${site.operator.email}`} className={linkClass}>
-                {site.operator.email}
-              </a>
+              <Link href={`/${locale}#help`} className={linkClass}>
+                {m.footer.contactForm}
+              </Link>
             </p>
             <SocialIcons m={m} tone="light" className="-ml-2 mt-5 flex-wrap" />
           </div>

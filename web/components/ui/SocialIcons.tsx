@@ -1,15 +1,9 @@
-import { FaFacebookF, FaGithub, FaInstagram, FaSpotify, FaTiktok, FaYoutube } from "react-icons/fa6";
+import { FaGithub } from "react-icons/fa6";
 import { site } from "@/content/site";
 import type { Messages } from "@/lib/messages";
 
-const networks = [
-  { key: "instagram", Icon: FaInstagram },
-  { key: "facebook", Icon: FaFacebookF },
-  { key: "tiktok", Icon: FaTiktok },
-  { key: "youtube", Icon: FaYoutube },
-  { key: "spotify", Icon: FaSpotify },
-  { key: "github", Icon: FaGithub },
-] as const;
+// Perfora is fictional, so it has no social media profiles: only the project's real GitHub page is linked
+const networks = [{ key: "github", Icon: FaGithub }] as const;
 
 export function SocialIcons({ m, tone = "dark", className = "" }: { m: Messages; tone?: "dark" | "light"; className?: string }) {
   const color =

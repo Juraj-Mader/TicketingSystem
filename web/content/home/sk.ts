@@ -114,7 +114,6 @@ const sk: HomeContent = {
     kicker: "Podpora",
     title: "Porozprávajte sa s človekom.",
     lead: "Otázky k rezervácii, bezbariérovosti alebo spolupráci: napíšte a niekto vám odpovie. Je to ukážka, správy teda dostane autor projektu.",
-    emailLabel: "E-mail",
     hoursLabel: "Hodiny",
     responseLabel: "Čas odpovede",
   },

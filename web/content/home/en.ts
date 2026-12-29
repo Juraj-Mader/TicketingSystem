@@ -112,7 +112,6 @@ const en = {
     kicker: "Help desk",
     title: "Talk to a person.",
     lead: "Questions about a booking, accessibility or working with us: write and someone will answer. This is a demo, so messages go to the project's owner.",
-    emailLabel: "Email",
     hoursLabel: "Hours",
     responseLabel: "Response time",
   },

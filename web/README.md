@@ -128,15 +128,16 @@ then put its site key in `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and its secret in
 
 ## Launch blockers
 
-Before this goes public under a real name:
+Perfora is a fictional company. The legal pages say so and name the project's author
+(`site.operator.author` in `content/site.ts`) as the person responsible; the only social link is the
+GitHub repository. Before the site goes public:
 
-- [ ] Operator name, address, company ID, email and phone in `content/site.ts` (now placeholders
-      in brackets, also shown on the legal pages).
-- [ ] Social media links in `content/site.ts` (now point to the networks' home pages).
 - [ ] `NEXT_PUBLIC_SITE_URL` set to the real address.
 - [ ] Real Turnstile keys (without them the form has no bot protection).
-- [ ] Resend keys and a verified domain (without them contact messages are not delivered).
-- [ ] The legal pages read by someone who knows the operator's actual situation.
+- [ ] Resend keys and a verified domain. The privacy policy sends people to the contact form, so
+      without these, privacy requests reach no one.
+- [ ] If the site is ever run under a real name: the operator's details in `content/site.ts` and
+      the legal pages rewritten for that operator's actual situation.
 - [ ] For live mode: the three steps in "Sample data and live mode" above.
 
 ## Project layout

@@ -11,13 +11,10 @@ export function getLegalContent(locale: Locale): LegalContent {
   return all[locale];
 }
 
-// Puts the operator's details into a legal sentence
+// Puts the name of the person responsible for the site into a legal sentence
 export function withOperator(text: string): string {
   return fill(text, {
-    operator: site.operator.name,
-    address: site.operator.address,
-    companyId: site.operator.companyId,
-    email: site.operator.email,
+    author: site.operator.author,
   });
 }
 
