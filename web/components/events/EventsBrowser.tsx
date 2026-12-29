@@ -91,7 +91,7 @@ export function EventsBrowser({ initial }: { initial: EventInventory[] }) {
       </div>
 
       <LayoutGroup>
-        <motion.ul layout={!reduce} className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <motion.ul layout={!reduce} className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
           <AnimatePresence mode="popLayout" initial={false}>
             {events.map((event) => (
               <motion.li

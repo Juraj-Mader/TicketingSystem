@@ -62,7 +62,7 @@ export default async function UnderTheHoodPage() {
         <div className="mt-10 rounded-[24px] border border-line bg-paper p-4 sm:p-8">
           <ArchitectureDiagram t={t.architecture} />
         </div>
-        <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {t.architecture.captions.map((item, i) => (
             <ScrollReveal as="li" key={item.title} delay={i * 0.03} className="rounded-[16px] border border-line bg-surface p-5">
               <p className="font-mono text-sm font-bold text-forest">{item.title}</p>
@@ -123,7 +123,7 @@ export default async function UnderTheHoodPage() {
       {/* Security */}
       <section id="security" aria-labelledby="security-title" className={`site-container py-16 lg:py-24 ${anchor}`}>
         <SectionHeading id="security-title" kicker={t.security.kicker} title={t.security.title} />
-        <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {t.security.items.map((item, i) => {
             const Icon = securityIcons[i] ?? ShieldCheck;
             return (
@@ -224,7 +224,7 @@ export default async function UnderTheHoodPage() {
       <section aria-labelledby="tradeoffs-title" className="bg-surface py-16 lg:py-24">
         <div className="site-container">
           <SectionHeading id="tradeoffs-title" kicker={t.tradeoffs.kicker} title={t.tradeoffs.title} />
-          <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {t.tradeoffs.items.map((item, i) => (
               <ScrollReveal as="li" key={item.title} delay={(i % 3) * 0.03} className="rounded-[16px] border border-dashed border-line bg-paper p-5">
                 <p className="font-display font-bold text-forest">{item.title}</p>

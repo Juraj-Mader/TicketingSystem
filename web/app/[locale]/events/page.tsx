@@ -25,7 +25,7 @@ export default async function EventsPage() {
         {/* The filters read the URL; until then (and without JavaScript) all events are listed */}
         <Suspense
           fallback={
-            <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {sortByDate(demoCatalogue).map((event) => (
                 <li key={event.eventId}>
                   <EventCard event={event} total={totalTickets(event)} locale={locale} m={m} className="h-full" />

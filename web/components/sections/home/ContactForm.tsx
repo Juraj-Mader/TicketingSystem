@@ -132,7 +132,7 @@ export function ContactForm() {
             </div>
           </motion.div>
         ) : (
-          <motion.form key="form" noValidate onSubmit={submit} exit={{ opacity: 0 }} className="grid gap-5 sm:grid-cols-2">
+          <motion.form key="form" noValidate onSubmit={submit} exit={{ opacity: 0 }} className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <FieldShell id="contact-name" label={t.name} error={errorFor("name")}>
               <input
                 id="contact-name"

@@ -21,7 +21,7 @@ export function PromiseSection({ c }: { c: HomeContent["promise"] }) {
               </ScrollReveal>
             ))}
           </div>
-          <ol className="mt-12 grid gap-x-10 gap-y-8 sm:grid-cols-2">
+          <ol className="mt-12 grid grid-cols-1 gap-x-10 gap-y-8 sm:grid-cols-2">
             {c.points.map((point, i) => (
               <ScrollReveal as="li" key={point.title} delay={0.025 * i} className="border-t border-line pt-5">
                 <span className="label-mono text-stamp-ink">{String(i + 1).padStart(2, "0")}</span>

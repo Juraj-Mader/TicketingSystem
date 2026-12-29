@@ -1,10 +1,14 @@
 # Ticketing System
 
 ![CI](https://github.com/Juraj-Mader/TicketingSystem/actions/workflows/ci.yml/badge.svg)
+![Web](https://github.com/Juraj-Mader/TicketingSystem/actions/workflows/web.yml/badge.svg)
 
 Backend for booking event tickets, split into Spring Boot microservices. I built it to practice
 service-to-service communication with REST and Kafka, securing an API gateway with Keycloak, testing
 with Testcontainers, and running the whole system with Docker Compose.
+
+The website that goes with it, a ticket shop in Slovak, Czech and English with an "Under the hood"
+page about this backend, is in [`web/`](web/README.md). It runs on its own with sample data.
 
 ## How it works
 
@@ -601,6 +605,6 @@ Windows (PowerShell):
 - [x] Service-to-service auth: order-service uses its own client-credentials token, inventory checks tokens itself, PKCE-only web client, public catalogue with a per-IP limit
 - [x] Reliable bookings: transactional outbox in booking and order, idempotent reservations keyed by booking id, booking status (`PENDING` → `CONFIRMED`/`REJECTED`) and a list of my bookings, dead-letter topic
 - [x] Configuration and docs: configurable trace sampling, README rewritten for the new booking flow
-- [ ] A website for the catalogue and bookings (Next.js)
+- [x] A website for the catalogue and bookings (Next.js, in [`web/`](web/README.md)), running on sample data until the live sign-in is added
 - [ ] Booking cancellations
 - [ ] Kafka in KRaft mode (no ZooKeeper) and without the unused schema registry
