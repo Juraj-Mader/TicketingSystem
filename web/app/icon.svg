@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <mask id="notch">
+      <rect width="64" height="64" fill="#fff"/>
+      <circle cx="32" cy="4" r="9" fill="#000"/>
+    </mask>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="#1E3A2B" mask="url(#notch)"/>
+  <circle cx="45" cy="45" r="6" fill="#C4583A"/>
+</svg>

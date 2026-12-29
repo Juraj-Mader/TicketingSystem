@@ -166,6 +166,7 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/inventory
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/traces
+      TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-1.0}
       MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://lgtm:4318/v1/metrics
       DB_USERNAME: inventory_svc
       DB_PASSWORD: ${INVENTORY_DB_PASSWORD:?set in .env}
@@ -193,6 +194,7 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka-broker:29092
       INVENTORY_SERVICE_URL: http://inventory-service:8080/api/v1/inventory
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/traces
+      TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-1.0}
       MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://lgtm:4318/v1/metrics
       DB_USERNAME: booking_svc
       DB_PASSWORD: ${BOOKING_DB_PASSWORD:?set in .env}
@@ -223,6 +225,7 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka-broker:29092
       INVENTORY_SERVICE_URL: http://inventory-service:8080/api/v1/inventory
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/traces
+      TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-1.0}
       MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://lgtm:4318/v1/metrics
       DB_USERNAME: order_svc
       DB_PASSWORD: ${ORDER_DB_PASSWORD:?set in .env}
@@ -257,6 +260,7 @@ services:
       BOOKING_SERVICE_URL: http://booking-service:8081
       INVENTORY_SERVICE_URL: http://inventory-service:8080
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/traces
+      TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-1.0}
       MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://lgtm:4318/v1/metrics
       # Inside Docker, Keycloak listens on 8080 (8091 is only the local port)
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/ticketing-security-realm/protocol/openid-connect/certs

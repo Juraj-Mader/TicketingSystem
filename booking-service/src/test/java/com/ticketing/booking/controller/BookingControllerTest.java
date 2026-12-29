@@ -5,6 +5,10 @@ import com.ticketing.booking.exception.NotEnoughTicketsException;
 import com.ticketing.booking.exception.ResourceNotFoundException;
 import com.ticketing.booking.request.BookingRequest;
 import com.ticketing.booking.response.BookingResponse;
+import com.ticketing.booking.response.BookingPage;
+import com.ticketing.booking.entity.BookingStatus;
+import java.time.Instant;
+import java.util.List;
 import com.ticketing.booking.service.BookingService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +29,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -34,6 +40,7 @@ class BookingControllerTest {
 
     private static final String URL = "/api/v1/booking";
     private static final String KEYCLOAK_ID = "8f2b6c1e-4d3a-4b7e-9a51-2c6e0f9d7b13";
+    private static final String BOOKING_ID = "0b6f6f62-4f7e-4c3a-9d0e-3c5b9a1d2e11";
     private static final String VALID_BODY = """
             { "eventId": 1, "ticketCount": 2 }
             """;
@@ -54,17 +61,70 @@ class BookingControllerTest {
     }
 
     @Test
-    void createBooking_validRequest_returns200WithTotalPrice() throws Exception {
-        when(bookingService.createBooking(eq(KEYCLOAK_ID), any(BookingRequest.class))).thenReturn(
-                BookingResponse.builder()
-                        .userId(1L).eventId(1L).ticketCount(2L)
-                        .totalPrice(new BigDecimal("199.98"))
-                        .build());
+    void createBooking_returns202WithLocationAndPending() throws Exception {
+        when(bookingService.createBooking(eq(KEYCLOAK_ID), any(BookingRequest.class))).thenReturn(response(BookingStatus.PENDING));
 
         mockMvc.perform(post(URL).with(demoUser()).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
-                .andExpect(status().isOk())
+                .andExpect(status().isAccepted())
+                .andExpect(header().string("Location", URL + "/" + BOOKING_ID))
+                .andExpect(jsonPath("$.bookingId").value(BOOKING_ID))
+                .andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.ticketCount").value(2))
                 .andExpect(jsonPath("$.totalPrice").value(199.98));
+    }
+
+    @Test
+    void getBooking_own_returns200() throws Exception {
+        when(bookingService.getBooking(KEYCLOAK_ID, BOOKING_ID)).thenReturn(response(BookingStatus.CONFIRMED));
+
+        mockMvc.perform(get(URL + "/" + BOOKING_ID).with(demoUser()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"));
+    }
+
+    // Unknown and someone else's booking answer the same, so ids can't be probed
+    @Test
+    void getBooking_unknownOrOthers_returns404BookingNotFound() throws Exception {
+        when(bookingService.getBooking(KEYCLOAK_ID, BOOKING_ID))
+                .thenThrow(new ResourceNotFoundException(ErrorCode.BOOKING_NOT_FOUND, "Booking not found: " + BOOKING_ID));
+
+        mockMvc.perform(get(URL + "/" + BOOKING_ID).with(demoUser()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("BOOKING_NOT_FOUND"));
+    }
+
+    @Test
+    void listBookings_returnsPage() throws Exception {
+        when(bookingService.listBookings(KEYCLOAK_ID, 0, 20)).thenReturn(BookingPage.builder()
+                .items(List.of(response(BookingStatus.CONFIRMED))).page(0).size(20).totalItems(1).totalPages(1).build());
+
+        mockMvc.perform(get(URL).with(demoUser()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].bookingId").value(BOOKING_ID))
+                .andExpect(jsonPath("$.totalItems").value(1));
+    }
+
+    @Test
+    void listBookings_passesPageAndSize() throws Exception {
+        when(bookingService.listBookings(KEYCLOAK_ID, 2, 5)).thenReturn(BookingPage.builder()
+                .items(List.of()).page(2).size(5).totalItems(0).totalPages(0).build());
+
+        mockMvc.perform(get(URL).param("page", "2").param("size", "5").with(demoUser()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(2));
+    }
+
+    @Test
+    void getBooking_withoutToken_returns401() throws Exception {
+        mockMvc.perform(get(URL + "/" + BOOKING_ID)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(URL)).andExpect(status().isUnauthorized());
+    }
+
+    private static BookingResponse response(BookingStatus status) {
+        return BookingResponse.builder()
+                .bookingId(BOOKING_ID).status(status).eventId(1L).ticketCount(2L)
+                .totalPrice(new BigDecimal("199.98")).createdAt(Instant.parse("2026-12-28T10:00:00Z"))
+                .build();
     }
 
     @Test

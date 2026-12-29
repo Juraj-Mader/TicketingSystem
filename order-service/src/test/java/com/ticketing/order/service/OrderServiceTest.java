@@ -1,115 +1,175 @@
 package com.ticketing.order.service;
 
 import com.ticketing.order.client.InventoryServiceClient;
+import com.ticketing.order.client.ReservationOutcome;
 import com.ticketing.order.entity.Order;
-import com.ticketing.order.event.BookingEvent;
+import com.ticketing.order.entity.OrderOutcome;
+import com.ticketing.order.entity.ProcessedBooking;
+import com.ticketing.order.entity.RejectReason;
+import com.ticketing.order.outbox.OutboxEvent;
+import com.ticketing.order.outbox.OutboxEventRepository;
 import com.ticketing.order.repository.OrderRepository;
+import com.ticketing.order.repository.ProcessedBookingRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.Captor;
-import org.mockito.InOrder;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
-import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.inOrder;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class OrderServiceTest {
+
+    private static final String BOOKING_ID = "0b6f6f62-4f7e-4c3a-9d0e-3c5b9a1d2e11";
+    private static final String EVENT = """
+            {"bookingId":"%s","customerId":1,"eventId":1,"ticketCount":2,"totalPrice":199.98}
+            """.formatted(BOOKING_ID);
+
+    @Mock
+    private InventoryServiceClient inventoryServiceClient;
 
     @Mock
     private OrderRepository orderRepository;
 
     @Mock
-    private InventoryServiceClient inventoryServiceClient;
+    private ProcessedBookingRepository processedBookingRepository;
 
-    @InjectMocks
+    @Mock
+    private OutboxEventRepository outboxEventRepository;
+
+    @Mock
+    private TransactionTemplate transaction;
+
+    private final JsonMapper jsonMapper = JsonMapper.builder().build();
+
     private OrderService orderService;
 
-    @Captor
-    private ArgumentCaptor<Order> orderCaptor;
-
-    private BookingEvent bookingEvent() {
-        return new BookingEvent(1L, 1L, 2L, new BigDecimal("199.98"));
+    @BeforeEach
+    void setUp() {
+        when(transaction.execute(any())).thenAnswer(call ->
+                call.getArgument(0, TransactionCallback.class).doInTransaction(null));
+        BookingResults results = new BookingResults(outboxEventRepository, jsonMapper);
+        orderService = new OrderService(inventoryServiceClient, orderRepository, processedBookingRepository,
+                results, transaction, jsonMapper);
     }
 
     @Test
-    void orderEvent_inventoryAccepts_updatesInventoryThenSavesOrder() {
-        // given: saveAndFlush returns the same order it receives
-        when(orderRepository.saveAndFlush(any(Order.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+    void reserved_savesProcessedOrderAndConfirmedResult() {
+        when(processedBookingRepository.findById(BOOKING_ID)).thenReturn(Optional.empty());
+        when(inventoryServiceClient.reserve(1L, BOOKING_ID, 2L)).thenReturn(ReservationOutcome.RESERVED);
 
-        // when
-        orderService.orderEvent(bookingEvent());
+        orderService.onBookingRequested(EVENT);
 
-        // then: inventory first, save second
-        InOrder order = inOrder(inventoryServiceClient, orderRepository);
-        order.verify(inventoryServiceClient).updateInventory(1L, 2L);
-        order.verify(orderRepository).saveAndFlush(orderCaptor.capture());
-
-        // and the saved order has the data from the event
-        Order saved = orderCaptor.getValue();
-        assertThat(saved.getCustomerId()).isEqualTo(1L);
-        assertThat(saved.getEventId()).isEqualTo(1L);
-        assertThat(saved.getTicketCount()).isEqualTo(2L);
-        assertThat(saved.getTotalPrice()).isEqualByComparingTo("199.98");
+        verify(processedBookingRepository).insert(eq(BOOKING_ID), eq("CONFIRMED"), eq(null), any(Instant.class));
+        ArgumentCaptor<Order> order = ArgumentCaptor.forClass(Order.class);
+        verify(orderRepository).save(order.capture());
+        assertThat(order.getValue().getBookingId()).isEqualTo(BOOKING_ID);
+        assertThat(order.getValue().getCustomerId()).isEqualTo(1L);
+        assertThat(order.getValue().getTotalPrice()).isEqualByComparingTo("199.98");
+        assertResult("CONFIRMED", null);
     }
 
     @Test
-    void orderEvent_inventoryRejects_doesNotSaveOrder() {
-        doThrow(new HttpClientErrorException(HttpStatus.CONFLICT))
-                .when(inventoryServiceClient).updateInventory(1L, 2L);
+    void soldOut_savesRejectedWithoutOrder() {
+        when(processedBookingRepository.findById(BOOKING_ID)).thenReturn(Optional.empty());
+        when(inventoryServiceClient.reserve(1L, BOOKING_ID, 2L)).thenReturn(ReservationOutcome.SOLD_OUT);
 
-        orderService.orderEvent(bookingEvent());
+        orderService.onBookingRequested(EVENT);
 
-        verifyNoInteractions(orderRepository);
+        verify(processedBookingRepository).insert(eq(BOOKING_ID), eq("REJECTED"), eq("SOLD_OUT"), any(Instant.class));
+        verify(orderRepository, never()).save(any());
+        assertResult("REJECTED", "SOLD_OUT");
     }
 
     @Test
-    void orderEvent_inventoryDown_throwsAndDoesNotSaveOrder() {
-        doThrow(new ResourceAccessException("Connection refused"))
-                .when(inventoryServiceClient).updateInventory(1L, 2L);
+    void eventNotFound_savesRejected() {
+        when(processedBookingRepository.findById(BOOKING_ID)).thenReturn(Optional.empty());
+        when(inventoryServiceClient.reserve(1L, BOOKING_ID, 2L)).thenReturn(ReservationOutcome.EVENT_NOT_FOUND);
 
-        assertThatThrownBy(() -> orderService.orderEvent(bookingEvent()))
-                .isInstanceOf(ResourceAccessException.class);
+        orderService.onBookingRequested(EVENT);
 
-        verifyNoInteractions(orderRepository);
+        assertResult("REJECTED", "EVENT_NOT_FOUND");
     }
 
-    // A refused token is our setup's fault, not a sold-out event: Kafka must retry instead of dropping the order
+    // A redelivered booking: no second reservation, no second order, the stored answer goes out again
     @Test
-    void orderEvent_inventoryRejectsServiceToken_isRetriedNotRejected() {
-        doThrow(new HttpClientErrorException(HttpStatus.UNAUTHORIZED))
-                .when(inventoryServiceClient).updateInventory(1L, 2L);
+    void alreadyProcessed_reEmitsStoredResult() {
+        when(processedBookingRepository.findById(BOOKING_ID)).thenReturn(Optional.of(
+                new ProcessedBooking(BOOKING_ID, OrderOutcome.REJECTED, RejectReason.SOLD_OUT, Instant.now())));
 
-        assertThatThrownBy(() -> orderService.orderEvent(bookingEvent()))
-                .isInstanceOfSatisfying(HttpClientErrorException.class,
-                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED));
+        orderService.onBookingRequested(EVENT);
 
-        verifyNoInteractions(orderRepository);
+        verifyNoInteractions(inventoryServiceClient, orderRepository);
+        verify(processedBookingRepository, never()).insert(anyString(), anyString(), any(), any());
+        assertResult("REJECTED", "SOLD_OUT");
     }
 
     @Test
-    void orderEvent_inventoryForbidsServiceToken_isRetriedNotRejected() {
-        doThrow(new HttpClientErrorException(HttpStatus.FORBIDDEN))
-                .when(inventoryServiceClient).updateInventory(1L, 2L);
+    void inventoryUnavailable_orTokenRefused_throwsAndSavesNothing() {
+        when(processedBookingRepository.findById(BOOKING_ID)).thenReturn(Optional.empty());
+        when(inventoryServiceClient.reserve(anyLong(), anyString(), anyLong()))
+                .thenThrow(new ResourceAccessException("Connection refused"))
+                .thenThrow(new HttpClientErrorException(HttpStatus.UNAUTHORIZED));
 
-        assertThatThrownBy(() -> orderService.orderEvent(bookingEvent()))
-                .isInstanceOfSatisfying(HttpClientErrorException.class,
-                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        assertThatThrownBy(() -> orderService.onBookingRequested(EVENT)).isInstanceOf(ResourceAccessException.class);
+        assertThatThrownBy(() -> orderService.onBookingRequested(EVENT)).isInstanceOf(HttpClientErrorException.class);
 
-        verifyNoInteractions(orderRepository);
+        verifyNoInteractions(orderRepository, outboxEventRepository);
+        verify(processedBookingRepository, never()).insert(anyString(), anyString(), any(), any());
+    }
+
+    @Test
+    void unreadableOrIncompleteEvent_isInvalid() {
+        assertThatThrownBy(() -> orderService.onBookingRequested("not json"))
+                .isInstanceOf(InvalidBookingEventException.class);
+        assertThatThrownBy(() -> orderService.onBookingRequested(
+                "{\"bookingId\":\"" + BOOKING_ID + "\",\"customerId\":1,\"ticketCount\":2,\"totalPrice\":1}"))
+                .isInstanceOf(InvalidBookingEventException.class)
+                .hasMessageContaining("eventId");
+        assertThatThrownBy(() -> orderService.onBookingRequested(
+                "{\"bookingId\":\"" + BOOKING_ID + "\",\"customerId\":1,\"eventId\":1,\"ticketCount\":0,\"totalPrice\":1}"))
+                .isInstanceOf(InvalidBookingEventException.class)
+                .hasMessageContaining("ticketCount");
+
+        verifyNoInteractions(inventoryServiceClient, orderRepository, outboxEventRepository);
+    }
+
+    private void assertResult(String status, String reason) {
+        ArgumentCaptor<OutboxEvent> outbox = ArgumentCaptor.forClass(OutboxEvent.class);
+        verify(outboxEventRepository).save(outbox.capture());
+        assertThat(outbox.getValue().getTopic()).isEqualTo("booking-results");
+        assertThat(outbox.getValue().getAggregateId()).isEqualTo(BOOKING_ID);
+        JsonNode payload = jsonMapper.readTree(outbox.getValue().getPayload());
+        assertThat(payload.get("bookingId").asString()).isEqualTo(BOOKING_ID);
+        assertThat(payload.get("status").asString()).isEqualTo(status);
+        if (reason == null) {
+            assertThat(payload.get("reason").isNull()).isTrue();
+        } else {
+            assertThat(payload.get("reason").asString()).isEqualTo(reason);
+        }
     }
 }

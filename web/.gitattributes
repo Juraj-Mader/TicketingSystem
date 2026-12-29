@@ -1,0 +1,4 @@
+# The website is edited on Windows and built on Linux (Vercel): keep LF everywhere
+* text=auto eol=lf
+*.png binary
+*.ico binary

@@ -1,0 +1,130 @@
+import type { HoodContent } from "./en";
+
+const cs: HoodContent = {
+  meta: {
+    title: "Pod kapotou",
+    description:
+      "Jak backend Perfory v Javě rezervuje místo právě jednou: API brána, tři služby ve Spring Bootu, Kafka s transakčním outboxem, Keycloak a MySQL.",
+  },
+  intro: {
+    kicker: "Pod kapotou",
+    title: "Čtyři služby za jedním tlačítkem.",
+    lead: "Backend Perfory je systém v Javě, na kterém jsem si procvičil komunikaci mezi službami, zabezpečenou bránu a spolehlivé posílání zpráv. Tato stránka ukazuje, jak jím prochází rezervace a co se stane, když některá část selže.",
+    github: "Zdrojový kód na GitHubu",
+    stats: [
+      { value: "4", label: "služby ve Spring Bootu" },
+      { value: "3", label: "témata v Kafce" },
+      { value: "3", label: "databázová schémata" },
+      { value: "137", label: "automatických testů" },
+    ],
+    demoNote: "Tento web běží na ukázkových datech ve vašem prohlížeči, která dodržují stejná pravidla. Přepnutí na skutečnou bránu je připravené.",
+  },
+  architecture: {
+    kicker: "Architektura",
+    title: "Jedny dveře dovnitř, všechno ostatní soukromé.",
+    lead: "Zvenku je dostupná jen brána. Služby spolu mluví přes interní síť Dockeru: REST pro otázky, které potřebují odpověď hned, Kafka pro práci, která může chvíli trvat.",
+    swipe: "Potáhněte a uvidíte celý diagram.",
+    legendPath: "Cesta rezervace",
+    legendOther: "Ostatní volání",
+    nodes: {
+      website: "Web",
+      keycloak: "Keycloak",
+      gateway: "API brána",
+      booking: "booking-service",
+      inventory: "inventory-service",
+      order: "order-service",
+    },
+    captions: [
+      { title: "API brána", text: "Ověří každý token, uplatní role a limity a je jediným veřejným portem (8090)." },
+      { title: "booking-service", text: "Uloží rezervaci jako PENDING spolu s řádkem v outboxu a čeká na výsledek." },
+      { title: "order-service", text: "Zarezervuje místa jednou pro každou rezervaci a pošle odpověď zpět." },
+      { title: "inventory-service", text: "Spravuje místa konání, akce a počty míst. Jedna atomická aktualizace na rezervaci." },
+    ],
+  },
+  flow: {
+    kicker: "Průběh rezervace",
+    title: "Co se stane po kliknutí na Rezervovat.",
+    steps: [
+      "Web pošle rezervaci na API bránu.",
+      "Brána ověří token (podpis, vydavatele, publikum, roli) a předá ji službě rezervací.",
+      "Služba rezervací token ověří znovu, najde zákazníka a zeptá se inventáře na rychlé brzké „málo vstupenek“.",
+      "V jedné transakci uloží rezervaci jako PENDING spolu s řádkem v outboxu a odpoví 202 Accepted.",
+      "Relé zveřejní řádek z outboxu do tématu booking-events v Kafce, takže uložená rezervace přežije i výpadek Kafky.",
+      "Služba objednávek zarezervuje místa v inventáři. Rezervace je klíčovaná ID rezervace, takže opakovaná zpráva nikdy nezabere místa dvakrát.",
+      "Odpověď zaznamená jednou pro každou rezervaci a pošle výsledek přes vlastní outbox do booking-results.",
+      "Služba rezervací označí rezervaci jako CONFIRMED nebo REJECTED (s důvodem). Web to uvidí zhruba do sekundy.",
+    ],
+    failuresTitle: "Když něco selže",
+    failureColumns: { what: "Co selže", then: "Co se stane" },
+    failures: [
+      { what: "Kafka neběží", then: "Rezervace se stále ukládají jako PENDING; relé z outboxu je pošle, až bude Kafka zpět." },
+      { what: "Inventář nebo databáze objednávek neběží", then: "Služba objednávek zkouší znovu s rostoucí pauzou (1 s až 30 s), dokud se to nepodaří; rezervace zůstává PENDING." },
+      { what: "Událost rezervace nejde přečíst", then: "Jde do tématu mrtvých zpráv booking-events.DLT a rezervace se stane REJECTED / INVALID_REQUEST." },
+      { what: "Cokoli nečekaného", then: "Šest pokusů s odstupem 1 až 16 sekund, potom téma mrtvých zpráv." },
+      { what: "Zpráva přijde dvakrát", then: "Každý příjemce je klíčovaný ID rezervace, takže se nic nestane dvakrát." },
+    ],
+  },
+  security: {
+    kicker: "Bezpečnost",
+    title: "Kontrola u dveří a znovu uvnitř.",
+    items: [
+      { title: "Tokeny ověřené dvakrát", text: "JWT z Keycloaku se ověřují v bráně a znovu ve službě rezervací a inventáři: podpis, vydavatel a publikum." },
+      { title: "Role a výchozí zamítnutí", text: "Každá cesta určuje roli, kterou potřebuje; co není uvedené, je zamítnuté." },
+      { title: "Servisní účty", text: "Služba objednávek volá inventář vlastním tokenem (client credentials), ne tokenem uživatele." },
+      { title: "Limity", text: "5 rezervací a 60 čtení rezervací na uživatele za minutu, 60 požadavků na katalog na IP. Nad limit: 429 s Retry-After." },
+      { title: "Ochrana přihlášení", text: "Keycloak po opakovaných neúspěšných přihlášeních dočasně zamkne účet a vyžaduje hesla s 12+ znaky." },
+      { title: "Bezpečnostní log", text: "Každé 401 a 403 se zapíše s uživatelem, cestou a IP; zalomení řádků se odstraní, aby nešlo podvrhnout řádky logu." },
+      { title: "Zabezpečené kontejnery", text: "Uživatelé bez práv roota, pevné verze obrazů, přihlašovací údaje jen v souborech prostředí." },
+    ],
+  },
+  api: {
+    kicker: "API a chyby",
+    title: "Malé API, stabilní chybové kódy.",
+    lead: "Každá chyba je ProblemDetail s kódem, na který se klienti můžou spolehnout, i když se změní text. Tento web každý kód přeloží na srozumitelnou zprávu.",
+    endpointsTitle: "Endpointy (všechny přes bránu)",
+    columns: { method: "Metoda", path: "Endpoint", what: "Co dělá", role: "Kdo" },
+    endpoints: [
+      { method: "GET", path: "/api/v1/inventory/events", what: "Seznam všech akcí", role: "veřejné" },
+      { method: "GET", path: "/api/v1/inventory/event/{id}", what: "Jedna akce s volnými místy a cenou", role: "veřejné" },
+      { method: "POST", path: "/api/v1/booking", what: "Vytvořit rezervaci (202, PENDING)", role: "uživatel" },
+      { method: "GET", path: "/api/v1/booking/{id}", what: "Jedna z mých rezervací se stavem", role: "uživatel" },
+      { method: "GET", path: "/api/v1/booking?page&size", what: "Moje rezervace, nejnovější první", role: "uživatel" },
+      { method: "PUT", path: "/api/v1/inventory/event/{id}/capacity/{n}", what: "Snížit kapacitu akce", role: "admin" },
+    ],
+    errorsTitle: "Chybové kódy",
+    errorColumns: { status: "Stav", code: "Kód", when: "Kdy" },
+    errors: [
+      { status: "400", code: "VALIDATION_FAILED", when: "Chybí akce nebo 0 či více než 10 vstupenek" },
+      { status: "404", code: "EVENT_NOT_FOUND · BOOKING_NOT_FOUND", when: "Akce neexistuje nebo rezervace není vaše" },
+      { status: "409", code: "NOT_ENOUGH_TICKETS", when: "Zbývá méně míst, než jste chtěli" },
+      { status: "429", code: "RATE_LIMITED", when: "Nad limitem; počkejte Retry-After sekund" },
+      { status: "503", code: "INVENTORY_UNAVAILABLE", when: "Inventář je nedostupný" },
+    ],
+  },
+  stack: {
+    kicker: "Technologie",
+    title: "Postaveno na",
+    backend: "Backend",
+    web: "Tento web",
+  },
+  tradeoffs: {
+    kicker: "Kompromisy",
+    title: "Co jsem (zatím) záměrně nepostavil.",
+    items: [
+      { title: "Krátké okno PENDING", text: "Rezervace je přijatá dřív, než jsou místa zarezervovaná, takže se klienti na výsledek ptají. Obvykle to trvá mnohem méně než sekundu." },
+      { title: "Jeden server MySQL", text: "Každá služba má vlastní schéma a uživatele, ale sdílejí jeden server. V produkci by se rozdělily." },
+      { title: "Mrtvá zpráva zamítne rezervaci", text: "Nečitelná událost se odloží, aby se na ni podíval člověk; nic ji automaticky nepřehraje znovu." },
+      { title: "Zatím bez zrušení", text: "Potvrzené vstupenky nejdou vrátit. Byla by to jedna další zpráva po stejné cestě přes outbox." },
+      { title: "Limity v paměti", text: "Každá instance brány počítá sama. Více instancí by potřebovalo společné úložiště, například Redis." },
+      { title: "Tři trace na rezervaci", text: "Relé z outboxu začínají nové trace. Uložení ID trace do řádku outboxu by je spojilo." },
+    ],
+  },
+  cta: {
+    title: "Přečtěte si kód.",
+    text: "Repozitář obsahuje služby, nastavení Docker Compose, testy a README, které rozebírá všechno výše do detailu.",
+    button: "Otevřít na GitHubu",
+    events: "Vyzkoušet rezervaci",
+  },
+};
+
+export default cs;

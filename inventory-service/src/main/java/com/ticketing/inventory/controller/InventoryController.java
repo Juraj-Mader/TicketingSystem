@@ -1,9 +1,14 @@
 package com.ticketing.inventory.controller;
 
+import com.ticketing.inventory.request.ReservationRequest;
 import com.ticketing.inventory.response.EventInventoryResponse;
-
+import com.ticketing.inventory.response.ReservationResponse;
 import com.ticketing.inventory.response.VenueInventoryResponse;
 import com.ticketing.inventory.service.InventoryService;
+import com.ticketing.inventory.service.ReservationService;
+import com.ticketing.inventory.service.ReservationService.ReservationResult;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -16,10 +21,12 @@ public class InventoryController {
 
 
     private final InventoryService inventoryService;
+    private final ReservationService reservationService;
 
     @Autowired
-    public InventoryController(InventoryService inventoryService) {
+    public InventoryController(InventoryService inventoryService, ReservationService reservationService) {
         this.inventoryService = inventoryService;
+        this.reservationService = reservationService;
     }
 
     @GetMapping("/inventory/events")
@@ -37,6 +44,15 @@ public class InventoryController {
         return inventoryService.getEventInventory(eventId);
     }
 
+    // order-service reserves tickets for one booking: 201 when taken now, 200 when this booking already had them
+    @PostMapping(path = "/inventory/event/{eventId}/reservations", consumes = "application/json", produces = "application/json")
+    public ResponseEntity<ReservationResponse> reserve(@PathVariable("eventId") Long eventId,
+                                                       @Valid @RequestBody ReservationRequest request) {
+        ReservationResult result = reservationService.reserve(eventId, request.bookingId(), request.tickets());
+        return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK).body(result.reservation());
+    }
+
+    // Back office: takes tickets off an event without a booking (order-service uses reservations)
     @PutMapping("/inventory/event/{eventId}/capacity/{capacity}")
     public ResponseEntity<Void> updateEventCapacity(@PathVariable("eventId") Long eventId,
                                                     @PathVariable("capacity") Long ticketsBooked) {

@@ -87,14 +87,31 @@ function Get-EventCapacity($token) {
     (Invoke-Api GET "/api/v1/inventory/event/1" $token).Json.capacity
 }
 
-# Calls inventory directly from inside Docker's network (it has no public port), returns the HTTP status
-function Invoke-Inventory($method, $path, $token) {
+# Calls inventory directly from inside Docker's network (it has no public port), returns the HTTP status.
+# A JSON body goes in on stdin: Windows PowerShell 5.1 mangles double quotes inside arguments to native programs.
+function Invoke-Inventory($method, $path, $token, $body) {
     $curlArgs = @("-s", "-o", "/dev/null", "-w", "%{http_code}", "-X", $method)
     if ($token) { $curlArgs += @("-H", "Authorization: Bearer $token") }
+    if ($body) { $curlArgs += @("-H", "Content-Type: application/json", "--data-binary", "@-") } else { $body = "" }
     $ErrorActionPreference = "Continue"
-    $status = docker compose -f $composeFile exec -T api-gateway curl @curlArgs "http://inventory-service:8080$path" 2>$null
+    $status = $body | docker compose -f $composeFile exec -T api-gateway curl @curlArgs "http://inventory-service:8080$path" 2>$null
     $ErrorActionPreference = "Stop"
     return "$status"
+}
+
+function New-Booking($token, $tickets) {
+    Invoke-Api POST "/api/v1/booking" $token "{`"eventId`":1,`"ticketCount`":$tickets}"
+}
+
+# Bookings finish in the background (booking -> Kafka -> order -> inventory -> Kafka -> booking): waits for a final status
+function Wait-BookingFinished($token, $bookingId) {
+    $r = $null
+    for ($i = 0; $i -lt 30; $i++) {
+        $r = Invoke-Api GET "/api/v1/booking/$bookingId" $token
+        if ($r.Json.status -and $r.Json.status -ne "PENDING") { break }
+        Start-Sleep -Seconds 1
+    }
+    return $r
 }
 
 $config = Get-Config
@@ -171,15 +188,18 @@ Test-Step "anonymous booking rejected" {
     Assert-Check "anonymous booking rejected" ($r.Status -eq 401) "expected 401, got $($r.Status)"
 }
 
-# Inventory checks tokens itself. The PUT names an event that does not exist, so nothing changes: the
-# order-service token gets past the security check and inventory answers 404 (the PUT subtracts tickets)
+# Inventory checks tokens itself. The reservation names an event that does not exist, so nothing changes: the
+# order-service token gets past the security check and inventory answers 404. Changing capacity is admin-only.
 Test-Step "inventory checks tokens" {
-    $path = "/api/v1/inventory/event/999999/capacity/1"
-    $anonymous = Invoke-Inventory PUT $path $null
-    $asUser = Invoke-Inventory PUT $path $user
-    $asService = Invoke-Inventory PUT $path $service
-    Assert-Check "inventory checks tokens" ($anonymous -eq "401" -and $asUser -eq "403" -and $asService -eq "404") `
-        "anonymous $anonymous (expected 401), user $asUser (expected 403), order-service $asService (expected 404)"
+    $path = "/api/v1/inventory/event/999999/reservations"
+    $body = "{`"bookingId`":`"$([guid]::NewGuid())`",`"tickets`":1}"
+    $anonymous = Invoke-Inventory POST $path $null $body
+    $asUser = Invoke-Inventory POST $path $user $body
+    $asService = Invoke-Inventory POST $path $service $body
+    $capacityAsService = Invoke-Inventory PUT "/api/v1/inventory/event/999999/capacity/1" $service
+    Assert-Check "inventory checks tokens" ($anonymous -eq "401" -and $asUser -eq "403" -and $asService -eq "404" -and
+        $capacityAsService -eq "403") ("reserve: anonymous $anonymous (expected 401), user $asUser (expected 403), " +
+        "order-service $asService (expected 404); change capacity as order-service: $capacityAsService (expected 403)")
 }
 
 Test-Step "user can list events" {
@@ -201,11 +221,27 @@ if (-not $SkipWait) {
     Start-Sleep -Seconds 60
 }
 
-$capacityBefore = $null
-Test-Step "rate limit allows 5" {
+# Five bookings fit in one minute: the first (2 tickets) is checked in detail, the other four (1 ticket each)
+# fill the rate limit, so 6 tickets in all
+$capacityBefore = $null; $firstBooking = $null; $bookingIds = @()
+Test-Step "booking accepted" {
     $script:capacityBefore = Get-EventCapacity $user
-    $statuses = 1..5 | ForEach-Object { (Invoke-Api POST "/api/v1/booking" $user '{"eventId":1,"ticketCount":1}').Status }
-    Assert-Check "rate limit allows 5" (@($statuses | Where-Object { $_ -ne 200 }).Count -eq 0) "statuses: $($statuses -join ', ')"
+    $r = New-Booking $user 2
+    $script:firstBooking = $r.Json.bookingId
+    if ($script:firstBooking) { $script:bookingIds += $script:firstBooking }
+    $location = "$($r.Headers['Location'])"
+    $ok = $r.Status -eq 202 -and $r.Json.status -eq "PENDING" -and $location -eq "/api/v1/booking/$($r.Json.bookingId)"
+    Assert-Check "booking accepted" $ok "status $($r.Status), booking status $($r.Json.status), Location '$location'"
+}
+
+Test-Step "rate limit allows 5" {
+    $statuses = 1..4 | ForEach-Object {
+        $r = New-Booking $user 1
+        if ($r.Json.bookingId) { $script:bookingIds += $r.Json.bookingId }
+        $r.Status
+    }
+    Assert-Check "rate limit allows 5" (@($statuses | Where-Object { $_ -ne 202 }).Count -eq 0) `
+        "statuses of bookings 2-5: $($statuses -join ', ') (expected 202)"
 }
 
 Test-Step "rate limit blocks the 6th" {
@@ -231,15 +267,40 @@ Test-Step "security log written" {
     Assert-Check "security log written" ($has401 -and $has403) "401 line: $has401, 403 line: $has403"
 }
 
-Test-Step "capacity decreased" {
-    $after = $null
-    for ($i = 0; $i -lt 10; $i++) {
-        $after = Get-EventCapacity $user
-        if ($after -eq $capacityBefore - 5) { break }
-        Start-Sleep -Seconds 1
-    }
+Test-Step "booking confirmed" {
+    if (-not $firstBooking) { Assert-Check "booking confirmed" $false "no booking was accepted"; return }
+    $r = Wait-BookingFinished $user $firstBooking
+    Assert-Check "booking confirmed" ($r.Json.status -eq "CONFIRMED" -and $r.Json.ticketCount -eq 2) `
+        "booking $firstBooking is $($r.Json.status) $($r.Json.reason) with $($r.Json.ticketCount) tickets (expected CONFIRMED, 2)"
+}
+
+# Each booking reserves its tickets exactly once, even if Kafka delivers it twice
+Test-Step "capacity dropped by exactly the booked tickets" {
+    $statuses = @($bookingIds | ForEach-Object { (Wait-BookingFinished $user $_).Json.status })
+    $after = Get-EventCapacity $user
     Write-Host "     capacity of event 1: $capacityBefore -> $after"
-    Assert-Check "capacity decreased" ($after -eq $capacityBefore - 5) "before $capacityBefore, after $after (expected 5 lower)"
+    $ok = $statuses.Count -eq 5 -and @($statuses | Where-Object { $_ -ne "CONFIRMED" }).Count -eq 0 -and
+        $after -eq $capacityBefore - 6
+    Assert-Check "capacity dropped by exactly the booked tickets" $ok `
+        "statuses: $($statuses -join ', '); capacity before $capacityBefore, after $after (expected 6 lower)"
+}
+
+Test-Step "unknown booking is 404" {
+    $r = Invoke-Api GET "/api/v1/booking/$([guid]::NewGuid())" $user
+    Assert-Check "unknown booking is 404" ($r.Status -eq 404 -and $r.Json.code -eq "BOOKING_NOT_FOUND") `
+        "status $($r.Status), code $($r.Json.code)"
+}
+
+Test-Step "my bookings lists them, newest first" {
+    $r = Invoke-Api GET "/api/v1/booking?page=0&size=5" $user
+    $ids = @($r.Json.items | ForEach-Object { $_.bookingId })
+    $times = @($r.Json.items | ForEach-Object { [DateTimeOffset]::Parse($_.createdAt) })
+    $newestFirst = $true
+    for ($i = 1; $i -lt $times.Count; $i++) { if ($times[$i] -gt $times[$i - 1]) { $newestFirst = $false } }
+    $ok = $r.Status -eq 200 -and $ids.Count -eq 5 -and $bookingIds.Count -eq 5 -and
+        $ids[0] -eq $bookingIds[4] -and $ids[4] -eq $bookingIds[0] -and $newestFirst
+    Assert-Check "my bookings lists them, newest first" $ok ("status $($r.Status), first $($ids[0]) (expected " +
+        "$($bookingIds[4])), last $($ids[4]) (expected $($bookingIds[0])), newest first: $newestFirst")
 }
 
 # Last, because it uses up this machine's catalogue requests for about a minute

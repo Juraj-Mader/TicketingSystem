@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 // Runs booking-service's own Flyway migrations against a real MySQL
-@SpringBootTest
+@SpringBootTest(properties = "outbox.relay.enabled=false")   // no background relay against a stopped container
 @Testcontainers
 class CustomerRepositoryIntegrationTest {
 

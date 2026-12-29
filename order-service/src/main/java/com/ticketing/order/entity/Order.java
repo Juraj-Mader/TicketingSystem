@@ -36,4 +36,8 @@ public class Order {
 
     @Column(name = "event_id")
     private Long eventId;
+
+    // The booking this order came from; unique, so a booking never gets two orders
+    @Column(name = "booking_id")
+    private String bookingId;
 }

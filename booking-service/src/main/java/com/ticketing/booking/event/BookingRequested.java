@@ -7,12 +7,14 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 
+// Published on booking-events (key = bookingId); order-service reads the same fields
 @Data
-@AllArgsConstructor
-@NoArgsConstructor
 @Builder
-public class BookingEvent {
-    private Long userId;
+@NoArgsConstructor
+@AllArgsConstructor
+public class BookingRequested {
+    private String bookingId;
+    private Long customerId;
     private Long eventId;
     private Long ticketCount;
     private BigDecimal totalPrice;
