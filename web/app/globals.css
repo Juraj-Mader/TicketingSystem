@@ -207,6 +207,36 @@
   }
 }
 
+/* ---------- Scroll motion ---------- */
+/* ScrollReveal: hidden while below the screen, then one short fade */
+[data-reveal="wait"] {
+  opacity: 0;
+  transform: translateY(14px);
+}
+[data-reveal="in"] {
+  transition:
+    opacity 0.35s ease-out var(--reveal-delay, 0s),
+    transform 0.35s var(--ease-print) var(--reveal-delay, 0s);
+}
+
+/* ParallaxLayer: tied to the scroll position by the browser itself */
+@keyframes parallax {
+  from {
+    transform: perspective(900px) translateY(var(--drift)) rotate(var(--r-from)) rotateX(var(--rx-from));
+  }
+  to {
+    transform: perspective(900px) translateY(calc(-1 * var(--drift))) rotate(var(--r-to)) rotateX(var(--rx-to));
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .parallax {
+      animation: parallax linear both;
+      animation-timeline: view();
+    }
+  }
+}
+
 /* Header offset: the fixed header's height (demo strip + bar); the header updates it */
 :root {
   --header-offset: 100px;
@@ -242,10 +272,10 @@
   }
 }
 @utility animate-rise {
-  animation: rise 0.8s var(--ease-print) both;
+  animation: rise 0.45s var(--ease-print) both;
 }
 @utility animate-ticket-in {
-  animation: ticket-in 1.1s var(--ease-print) both;
+  animation: ticket-in 0.6s var(--ease-print) both;
 }
 @utility shimmer {
   background-image: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);

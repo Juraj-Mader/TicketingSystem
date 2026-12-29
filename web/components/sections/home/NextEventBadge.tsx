@@ -15,7 +15,7 @@ export function NextEventBadge({ initial, label, seatsLeft }: { initial: EventIn
   return (
     <Link
       href={`/${locale}/events/${next.eventId}`}
-      className="group inline-flex max-w-full items-center gap-3 rounded-[12px] border border-line bg-surface/80 py-2 pl-2 pr-4 backdrop-blur-sm transition-colors hover:border-forest/40"
+      className="group inline-flex max-w-full items-center gap-3 rounded-[12px] border border-line bg-surface/95 py-2 pl-2 pr-4 transition-colors hover:border-forest/40"
     >
       <span className="grid shrink-0 place-items-center rounded-[8px] bg-forest px-2 py-1 text-center text-surface">
         <span className="font-display text-sm font-extrabold leading-none">{d.day}</span>

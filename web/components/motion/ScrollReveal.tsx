@@ -1,39 +1,49 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
-import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
 interface ScrollRevealProps {
   children: ReactNode;
   className?: string;
-  // Shifts this element's reveal later in the scroll, for stagger in lists (0–0.2)
+  // Seconds to wait after the element comes into view, for stagger in lists
   delay?: number;
-  distance?: number;
   as?: "div" | "li" | "section" | "article";
 }
 
-// Fades and lifts content in as it scrolls into view, and back out when scrolled away: tied to the
-// scroll position in both directions, never a one-off. Reduced motion: shown as is.
-export function ScrollReveal({ children, className, delay = 0, distance = 28, as = "div" }: ScrollRevealProps) {
-  const ref = useRef<HTMLElement>(null);
-  const reduce = useReducedMotion();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
-  const start = Math.min(delay, 0.2);
-  const progress = useSpring(useTransform(scrollYProgress, [start, start + 0.16], [0, 1], { clamp: true }), {
-    stiffness: 140,
-    damping: 26,
-    mass: 0.4,
+// One observer for the whole page
+let observer: IntersectionObserver | null = null;
+function getObserver() {
+  observer ??= new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
+        (entry.target as HTMLElement).dataset.reveal = "in";
+        observer?.unobserve(entry.target);
+      }
+    }
   });
-  const opacity = useTransform(progress, [0, 1], [0, 1]);
-  const y = useTransform(progress, [0, 1], [distance, 0]);
+  return observer;
+}
 
-  const Tag = motion[as];
-  if (reduce) {
-    const Plain = as;
-    return <Plain className={className}>{children}</Plain>;
-  }
+// Fades content in once, as it comes into view (the styles are in globals.css). The HTML arrives visible and
+// only what is still below the screen gets hidden, so nothing depends on JavaScript to be readable.
+export function ScrollReveal({ children, className, delay = 0, as: Tag = "div" }: ScrollRevealProps) {
+  const ref = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (el.getBoundingClientRect().top < window.innerHeight) return;
+    el.dataset.reveal = "wait";
+    const io = getObserver();
+    io.observe(el);
+    return () => {
+      io.unobserve(el);
+      delete el.dataset.reveal;
+    };
+  }, []);
+
   return (
-    <Tag ref={ref as never} className={className} style={{ opacity, y }}>
+    <Tag ref={ref as never} className={className} style={{ "--reveal-delay": `${delay}s` } as CSSProperties}>
       {children}
     </Tag>
   );

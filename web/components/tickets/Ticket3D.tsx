@@ -49,7 +49,7 @@ export function Ticket3D({
   return (
     <div
       aria-hidden={decorative || undefined}
-      className={`[filter:drop-shadow(0_18px_22px_rgba(20,35,25,.22))_drop-shadow(0_3px_4px_rgba(20,35,25,.15))] ${className}`}
+      className={`[filter:drop-shadow(0_12px_14px_rgba(20,35,25,.26))] ${className}`}
       style={{ width, fontSize: width / 18, transform, ...style }}
     >
       <div className={`ticket-shape ${f.face} ${f.text} aspect-[2.05/1] w-full overflow-hidden`}>
