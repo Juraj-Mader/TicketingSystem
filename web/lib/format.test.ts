@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fill, formatPrice, formatTime } from "./format";
+import { fill, formatPrice, formatTime, formatInstant } from "./format";
 
 describe("format", () => {
   it("keeps the venue's time whatever the visitor's time zone", () => {
@@ -14,5 +14,13 @@ describe("format", () => {
 
   it("fills named values and leaves unknown ones", () => {
     expect(fill("{n} of {total}", { n: 3 })).toBe("3 of {total}");
+  });
+});
+
+describe("formatInstant", () => {
+  it("shows a booking time in the visitor's own time zone", () => {
+    const text = formatInstant("2026-12-28T20:15:03.123Z", "en", "Europe/Bratislava");
+    expect(text).toContain("21:15");
+    expect(text).toContain("28");
   });
 });

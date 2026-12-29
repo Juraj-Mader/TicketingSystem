@@ -43,3 +43,15 @@ export function fill(template: string, values: Record<string, string | number>) 
 export function sortByDate<T extends { startsAt: string }>(items: T[]): T[] {
   return [...items].sort((a, b) => venueTime(a.startsAt).getTime() - venueTime(b.startsAt).getTime());
 }
+
+// A moment in time (an ISO instant such as a booking's createdAt), in the visitor's own time zone
+export function formatInstant(iso: string, locale: Locale, timeZone?: string) {
+  return new Intl.DateTimeFormat(intlLocales[locale], {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone,
+  }).format(new Date(iso));
+}

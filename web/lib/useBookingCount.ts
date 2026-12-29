@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getApi } from "./api/client";
+import { useDemoSession } from "./demoSession";
 
 export const BOOKINGS_CHANGED = "perfora:bookings-changed";
 
@@ -10,8 +11,9 @@ export function announceBookingsChanged() {
   window.dispatchEvent(new Event(BOOKINGS_CHANGED));
 }
 
-// How many bookings this visitor has; 0 when unknown (live mode without sign-in)
+// How many bookings this visitor has; 0 when signed out or unknown (live mode without a real sign-in)
 export function useBookingCount(): number {
+  const signedIn = useDemoSession();
   const [count, setCount] = useState(0);
   useEffect(() => {
     let alive = true;
@@ -30,5 +32,5 @@ export function useBookingCount(): number {
       window.removeEventListener("storage", refresh);
     };
   }, []);
-  return count;
+  return signedIn ? count : 0;
 }
