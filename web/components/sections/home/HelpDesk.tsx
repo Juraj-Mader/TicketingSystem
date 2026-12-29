@@ -1,13 +1,7 @@
-import { Clock } from "lucide-react";
 import { ContactForm } from "./ContactForm";
-import { site } from "@/content/site";
 import type { HomeContent } from "@/content/home";
-import type { Locale } from "@/lib/i18n";
 
-export function HelpDesk({ locale, c }: { locale: Locale; c: HomeContent["help"] }) {
-  const details = [
-    { Icon: Clock, label: c.hoursLabel, value: site.helpDesk.hours[locale] },
-  ];
+export function HelpDesk({ c }: { c: HomeContent["help"] }) {
   return (
     <section id="help" aria-labelledby="help-title" className="scroll-mt-[calc(var(--header-offset)+1rem)] pb-24 lg:pb-32">
       <div className="site-container">
@@ -20,19 +14,6 @@ export function HelpDesk({ locale, c }: { locale: Locale; c: HomeContent["help"]
               {c.title}
             </h2>
             <p className="measure mt-4 text-muted">{c.lead}</p>
-            <dl className="mt-8 space-y-5">
-              {details.map(({ Icon, label, value }) => (
-                <div key={label} className="flex gap-4">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-sage text-forest">
-                    <Icon aria-hidden className="size-[18px]" />
-                  </span>
-                  <div>
-                    <dt className="label-mono !text-[0.66rem] text-muted">{label}</dt>
-                    <dd className="mt-0.5 text-ink">{value}</dd>
-                  </div>
-                </div>
-              ))}
-            </dl>
           </div>
           <ContactForm />
         </div>

@@ -114,7 +114,6 @@ const cs: HomeContent = {
     kicker: "Podpora",
     title: "Napište nám.",
     lead: "Máte dotaz k webu nebo k projektu? Použijte formulář. Perfora je ukázka, zprávy jsou tedy určené autorovi projektu.",
-    hoursLabel: "Hodiny",
   },
 };
 
