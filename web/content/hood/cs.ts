@@ -15,7 +15,7 @@ const cs: HoodContent = {
       { value: "4", label: "služby ve Spring Bootu" },
       { value: "3", label: "témata v Kafce" },
       { value: "3", label: "databázová schémata" },
-      { value: "137", label: "automatických testů" },
+      { value: "138", label: "automatických testů" },
     ],
     demoNote: "Tento web zatím není napojený na backend. Běží na ukázkových datech ve vašem prohlížeči a platí v něm stejná pravidla.",
   },

@@ -15,7 +15,7 @@ const sk: HoodContent = {
       { value: "4", label: "služby v Spring Boote" },
       { value: "3", label: "témy v Kafke" },
       { value: "3", label: "databázové schémy" },
-      { value: "137", label: "automatických testov" },
+      { value: "138", label: "automatických testov" },
     ],
     demoNote: "Tento web zatiaľ nie je napojený na backend. Beží na ukážkových dátach vo vašom prehliadači a platia v ňom rovnaké pravidlá.",
   },
