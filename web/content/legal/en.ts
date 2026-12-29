@@ -84,7 +84,7 @@ const en = {
       {
         heading: "Code and content",
         body: [
-          "The source code is on GitHub; its repository states the terms it can be used under. Texts and design on this site belong to the project's author.",
+          "The source code is on GitHub. It has no open-source licence, so please ask before you reuse it. Texts and design on this site belong to the project's author.",
         ],
       },
       {

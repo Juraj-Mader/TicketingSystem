@@ -13,7 +13,7 @@ const en = {
       { value: "4", label: "Spring Boot services" },
       { value: "3", label: "Kafka topics" },
       { value: "3", label: "database schemas" },
-      { value: "137", label: "automated tests" },
+      { value: "138", label: "automated tests" },
     ],
     demoNote: "This website isn't connected to the backend yet. It runs on sample data in your browser, with the same rules.",
   },

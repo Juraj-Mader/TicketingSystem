@@ -85,7 +85,7 @@ const sk: LegalContent = {
       {
         heading: "Kód a obsah",
         body: [
-          "Zdrojový kód je na GitHube; podmienky jeho použitia uvádza repozitár. Texty a dizajn tejto stránky patria autorovi projektu.",
+          "Zdrojový kód je na GitHube. Nemá open-source licenciu, preto sa pred jeho použitím opýtajte. Texty a dizajn tejto stránky patria autorovi projektu.",
         ],
       },
       {
