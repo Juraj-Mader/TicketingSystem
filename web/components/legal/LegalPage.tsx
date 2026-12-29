@@ -33,7 +33,7 @@ export function LegalPage({ locale, legal, doc, kicker, children }: { locale: Lo
           </ol>
         </nav>
         <article className="measure min-w-0">
-          <p className="rounded-[12px] border border-dashed border-line bg-surface px-4 py-3 text-sm text-muted">{legal.placeholderNote}</p>
+          <p className="rounded-[12px] border border-dashed border-line bg-surface px-4 py-3 text-sm text-muted">{legal.fictionalNote}</p>
           {doc.sections.map((section, i) => (
             <section key={section.heading} id={slug(i)} aria-labelledby={`${slug(i)}-title`} className="mt-10 scroll-mt-[calc(var(--header-offset)+1.5rem)]">
               <h2 id={`${slug(i)}-title`} className="!text-[1.3rem]">

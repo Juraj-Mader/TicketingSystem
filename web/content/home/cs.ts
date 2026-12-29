@@ -114,7 +114,6 @@ const cs: HomeContent = {
     kicker: "Podpora",
     title: "Promluvte si s člověkem.",
     lead: "Dotazy k rezervaci, bezbariérovosti nebo spolupráci: napište a někdo vám odpoví. Je to ukázka, zprávy tedy dostane autor projektu.",
-    emailLabel: "E-mail",
     hoursLabel: "Hodiny",
     responseLabel: "Doba odpovědi",
   },

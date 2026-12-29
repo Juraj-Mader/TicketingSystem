@@ -1,7 +1,7 @@
-// Legal pages. {operator}, {address}, {companyId} and {email} come from content/site.ts.
+// Legal pages. {author} comes from content/site.ts.
 const en = {
   updated: "Last updated {date}",
-  placeholderNote: "Operator details in brackets are placeholders until the site goes live.",
+  fictionalNote: "Perfora is a fictional company invented for a portfolio project. The person responsible for this site is its author.",
   onThisPage: "On this page",
   privacy: {
     title: "Privacy policy",
@@ -10,7 +10,7 @@ const en = {
       {
         heading: "Who is responsible",
         body: [
-          "The controller of your personal data is {operator}, {address}, company ID {companyId}. You can reach us at {email} about anything in this policy.",
+          "Perfora is not a real company: it was invented for a portfolio project. The person responsible for the personal data described here is the project's author, {author}. You can reach them about anything in this policy through the contact form on the home page.",
         ],
       },
       {
@@ -34,7 +34,7 @@ const en = {
         heading: "Your rights",
         body: [
           "You can ask for access to your data, its correction or deletion, restriction of processing, data portability, and you can object to processing based on legitimate interest. Consent can be withdrawn at any time, for cookies through Cookie settings in the footer.",
-          "Write to {email}. You can also complain to the Slovak Office for Personal Data Protection (Úrad na ochranu osobných údajov SR) or the authority in your own country.",
+          "Write through the contact form on the home page. You can also complain to the Slovak Office for Personal Data Protection (Úrad na ochranu osobných údajov SR) or the authority in your own country.",
         ],
       },
       {
@@ -84,7 +84,7 @@ const en = {
       {
         heading: "Code and content",
         body: [
-          "The source code is on GitHub; its repository states the terms it can be used under. Texts and design on this site belong to {operator}.",
+          "The source code is on GitHub; its repository states the terms it can be used under. Texts and design on this site belong to the project's author.",
         ],
       },
       {
@@ -95,7 +95,7 @@ const en = {
       },
       {
         heading: "Contact and law",
-        body: ["Questions go to {email}. These terms are governed by Slovak law."],
+        body: ["Questions go through the contact form on the home page. These terms are governed by Slovak law."],
       },
     ],
   },

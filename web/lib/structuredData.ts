@@ -11,7 +11,6 @@ export function organizationLd() {
     name: site.name,
     url: site.url,
     logo: abs("/icon.svg"),
-    email: site.operator.email,
     sameAs: [site.social.github],
   };
 }
