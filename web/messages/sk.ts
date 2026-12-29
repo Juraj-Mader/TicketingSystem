@@ -72,7 +72,7 @@ const sk: Messages = {
     submit: "Odoslať správu",
     sending: "Odosiela sa…",
     successTitle: "Správa odoslaná.",
-    successText: "Ďakujeme, odpovieme do jedného pracovného dňa.",
+    successText: "Ďakujeme za správu.",
     simulatedTitle: "Ukážka: správa nebola doručená.",
     simulatedText: "Toto je ukážkový projekt, takže sa nič neodoslalo a nikto neodpovie. Kontroly aj ochrana proti spamu však prebehli naozaj.",
     another: "Poslať ďalšiu",
