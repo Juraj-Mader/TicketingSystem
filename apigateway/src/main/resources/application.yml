@@ -40,7 +40,7 @@ management:
       show-details: always       # ! Show full health details !
   tracing:
     sampling:
-      probability: 1.0
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}   # 1.0 = trace every request; lower it in production
   opentelemetry:
     tracing:
       export:
