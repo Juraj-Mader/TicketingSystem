@@ -1,23 +1,72 @@
+import type { Metadata } from "next";
 import { getLocale } from "@/lib/locale";
-import { Button, ButtonRow } from "@/components/ui/Button";
-import { Ticket3D } from "@/components/tickets/Ticket3D";
+import { getHomeContent } from "@/content/home";
+import { demoCatalogue, venues } from "@/content/catalogue";
+import { Hero } from "@/components/sections/home/Hero";
+import { EventRail } from "@/components/sections/home/EventRail";
+import { PromiseSection } from "@/components/sections/home/PromiseSection";
+import { BookingSteps } from "@/components/sections/home/BookingSteps";
+import { VenuesLedger } from "@/components/sections/home/VenuesLedger";
+import { Reviews } from "@/components/sections/home/Reviews";
+import { Faq } from "@/components/sections/home/Faq";
+import { HelpDesk } from "@/components/sections/home/HelpDesk";
+import { SectionHeading } from "@/components/ui/SectionHeading";
+import { Button } from "@/components/ui/Button";
+import { Perforation } from "@/components/ui/Perforation";
 
-// Replaced by the full home page in Task 4
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  const c = getHomeContent(locale);
+  return { title: { absolute: c.meta.title }, description: c.meta.description };
+}
+
 export default async function HomePage() {
   const locale = await getLocale();
+  const c = getHomeContent(locale);
+
   return (
-    <div className="site-container min-h-[150vh] pt-[calc(var(--header-offset)+3rem)]">
-      <p className="label-mono text-stamp-ink">Perfora · {locale}</p>
-      <h1>Your seat, counted exactly once.</h1>
-      <ButtonRow className="mt-8">
-        <Button href={`/${locale}/events`} arrow>
-          Browse events
-        </Button>
-        <Button href={`/${locale}/under-the-hood`} variant="secondary">
-          How it works
-        </Button>
-      </ButtonRow>
-      <Ticket3D className="mt-12" kicker="Admit one · Row 14" title="Northbound Echoes" meta={[{ label: "DATE", value: "12.06." }, { label: "GATE", value: "B" }]} code="PF-0001" tilt={{ x: 12, y: -20, z: -6 }} />
-    </div>
+    <>
+      <Hero locale={locale} c={c.hero} />
+
+      <section aria-labelledby="rail-title" className="pb-12 pt-4">
+        <div className="site-container">
+          <SectionHeading
+            id="rail-title"
+            kicker={c.rail.kicker}
+            title={c.rail.title}
+            lead={c.rail.lead}
+            action={
+              <Button href={`/${locale}/events`} variant="secondary" size="sm" arrow>
+                {c.rail.seeAll}
+              </Button>
+            }
+          />
+        </div>
+        <div className="mt-8">
+          <EventRail initial={demoCatalogue} prev={c.rail.prev} next={c.rail.next} label={c.rail.title} />
+        </div>
+      </section>
+
+      <PromiseSection c={c.promise} />
+
+      <BookingSteps c={c.steps} />
+
+      <section id="venues" aria-labelledby="venues-title" className="scroll-mt-[calc(var(--header-offset)+1rem)] py-24 lg:py-32">
+        <div className="site-container">
+          <SectionHeading id="venues-title" kicker={c.venues.kicker} title={c.venues.title} lead={c.venues.lead} />
+          <div className="mt-12">
+            <VenuesLedger venues={venues} initial={demoCatalogue} c={c.venues} />
+          </div>
+        </div>
+      </section>
+
+      <div className="site-container">
+        <Perforation />
+      </div>
+
+      <Reviews c={c.reviews} />
+      <Faq c={c.faq} />
+      <HelpDesk locale={locale} c={c.help} />
+    </>
   );
 }

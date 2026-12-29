@@ -211,3 +211,44 @@
 :root {
   --header-offset: 100px;
 }
+
+/* ---------- Hero entrance: plain CSS so the headline shows before JavaScript loads ---------- */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ticket-in {
+  from {
+    opacity: 0;
+    transform: translate3d(60px, 30px, 0) rotate(8deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+@utility animate-rise {
+  animation: rise 0.8s var(--ease-print) both;
+}
+@utility animate-ticket-in {
+  animation: ticket-in 1.1s var(--ease-print) both;
+}
+@utility shimmer {
+  background-image: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: shimmer 1.8s linear infinite;
+}

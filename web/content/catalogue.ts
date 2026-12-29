@@ -63,3 +63,9 @@ export const demoCatalogue: EventInventory[] = events.map((event) => ({
   ...event,
   capacity: event.capacity - (soldAtStart[event.eventId] ?? 0),
 }));
+
+// An event's total number of tickets (the API returns only what is left). Unknown events: the venue's size.
+export function totalTickets(event: EventInventory): number {
+  const known = events.find((e) => e.eventId === event.eventId)?.capacity ?? event.venue.totalCapacity;
+  return Math.max(known, event.capacity);
+}
