@@ -1,4 +1,4 @@
-import { Clock, MessageSquareReply } from "lucide-react";
+import { Clock } from "lucide-react";
 import { ContactForm } from "./ContactForm";
 import { site } from "@/content/site";
 import type { HomeContent } from "@/content/home";
@@ -7,7 +7,6 @@ import type { Locale } from "@/lib/i18n";
 export function HelpDesk({ locale, c }: { locale: Locale; c: HomeContent["help"] }) {
   const details = [
     { Icon: Clock, label: c.hoursLabel, value: site.helpDesk.hours[locale] },
-    { Icon: MessageSquareReply, label: c.responseLabel, value: site.helpDesk.responseTime[locale] },
   ];
   return (
     <section id="help" aria-labelledby="help-title" className="scroll-mt-[calc(var(--header-offset)+1rem)] pb-24 lg:pb-32">

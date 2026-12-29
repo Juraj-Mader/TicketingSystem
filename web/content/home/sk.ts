@@ -115,7 +115,6 @@ const sk: HomeContent = {
     title: "Napíšte nám.",
     lead: "Máte otázku k stránke alebo k projektu? Použite formulár. Perfora je ukážka, správy sú teda určené autorovi projektu.",
     hoursLabel: "Hodiny",
-    responseLabel: "Čas odpovede",
   },
 };
 

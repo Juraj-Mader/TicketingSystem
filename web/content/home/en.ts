@@ -113,7 +113,6 @@ const en = {
     title: "Write to us.",
     lead: "Got a question about the site or the project? Use the form. Perfora is a demo, so messages are meant for the project's author.",
     hoursLabel: "Hours",
-    responseLabel: "Response time",
   },
 };
 

@@ -71,7 +71,7 @@ const en = {
     submit: "Send message",
     sending: "Sending…",
     successTitle: "Message sent.",
-    successText: "Thanks, we'll reply within one working day.",
+    successText: "Thanks for your message.",
     simulatedTitle: "Demo: message not delivered.",
     simulatedText: "This is a portfolio demo, so nothing was sent and no one will reply. The checks and the spam protection did run for real.",
     another: "Send another",

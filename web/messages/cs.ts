@@ -72,7 +72,7 @@ const cs: Messages = {
     submit: "Odeslat zprávu",
     sending: "Odesílá se…",
     successTitle: "Zpráva odeslána.",
-    successText: "Děkujeme, odpovíme do jednoho pracovního dne.",
+    successText: "Děkujeme za zprávu.",
     simulatedTitle: "Ukázka: zpráva nebyla doručena.",
     simulatedText: "Tohle je ukázkový projekt, takže se nic neodeslalo a nikdo neodpoví. Kontroly i ochrana proti spamu ale proběhly doopravdy.",
     another: "Poslat další",

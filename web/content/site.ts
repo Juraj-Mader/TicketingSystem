@@ -9,7 +9,6 @@ export const site = {
   },
   helpDesk: {
     hours: { en: "Mon–Fri, 9:00–17:00 CET", sk: "Po–Pi, 9:00–17:00 SEČ", cs: "Po–Pá, 9:00–17:00 SEČ" },
-    responseTime: { en: "We answer within one working day.", sk: "Odpovedáme do jedného pracovného dňa.", cs: "Odpovídáme do jednoho pracovního dne." },
   },
   social: {
     github: "https://github.com/Juraj-Mader/TicketingSystem",
