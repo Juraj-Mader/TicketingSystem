@@ -16,6 +16,13 @@ spring:
   # ---------- Routing ----------
   # The routes are in Java (BookingRouteConfig, InventoryRouteConfig): rate limits need the Java DSL
 
+  # Forward with Apache HttpClient: the JDK client can throw a NullPointerException when a streamed
+  # request body (the gateway sends one with every GET) ends at once, and the caller then gets a 500
+  http:
+    clients:
+      imperative:
+        factory: http-components
+
   # ---------- Security (Keycloak) ----------
   # Only accept tokens issued by our realm ("iss") and meant for our API ("aud")
   security:
