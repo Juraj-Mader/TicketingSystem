@@ -41,10 +41,10 @@ const en = {
     kicker: "How booking works",
     title: "Four steps to your ticket.",
     items: [
-      { title: "Choose an event", text: "Filter by city, category or date. You can see the price and free seats on every card.", ticketKicker: "Step 1 · Choose", stamp: "" },
-      { title: "Sign in", text: "One click and you are in as the demo customer. No password needed.", ticketKicker: "Step 2 · Demo customer", stamp: "" },
-      { title: "Book up to ten", text: "Choose how many tickets you want. The booking shows as pending until the seats are taken.", ticketKicker: "Step 3 · Booked", stamp: "PENDING" },
-      { title: "Your ticket arrives", text: "It shows up in My tickets in about a second.", ticketKicker: "Step 4 · Ticket", stamp: "CONFIRMED" },
+      { title: "Choose an event", text: "Filter by city, category or date. You can see the price and free seats on every card.", detail: "12 events in 6 cities." },
+      { title: "Sign in", text: "One click and you are in as the demo customer. No password needed.", detail: "You stay signed in until you close the tab." },
+      { title: "Book up to ten", text: "Choose how many tickets you want. The booking shows as pending until the seats are taken.", detail: "Up to 10 tickets at a time." },
+      { title: "Your ticket arrives", text: "It shows up in My tickets in about a second.", detail: "Bookings are saved in your browser." },
     ],
   },
   venues: {

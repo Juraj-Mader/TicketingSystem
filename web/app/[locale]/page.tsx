@@ -3,6 +3,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { faqLd, organizationLd, websiteLd } from "@/lib/structuredData";
 import { pageMetadata } from "@/lib/seo";
 import { getLocale } from "@/lib/locale";
+import { getMessages } from "@/lib/messages";
 import { getHomeContent } from "@/content/home";
 import { venues } from "@/content/catalogue";
 import { getDemoCatalogue } from "@/content/demoCatalogue.server";
@@ -28,6 +29,7 @@ export default async function HomePage() {
   const locale = await getLocale();
   const c = getHomeContent(locale);
   const catalogue = await getDemoCatalogue();
+  const stepsEvent = catalogue.find((e) => e.eventId === 4) ?? catalogue[0];
 
   return (
     <>
@@ -57,7 +59,7 @@ export default async function HomePage() {
 
       <PromiseSection c={c.promise} />
 
-      <BookingSteps c={c.steps} />
+      <BookingSteps c={c.steps} event={stepsEvent} locale={locale} m={getMessages(locale)} />
 
       <section id="venues" aria-labelledby="venues-title" className="scroll-mt-[calc(var(--header-offset)+1rem)] py-24 lg:py-32">
         <div className="site-container">

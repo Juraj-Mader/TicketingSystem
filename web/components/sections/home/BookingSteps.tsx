@@ -1,106 +1,174 @@
-"use client";
-
-import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import type { ReactNode } from "react";
+import { Check, ChevronDown, LoaderCircle, MapPin, Minus, Plus, UserRound } from "lucide-react";
+import { SeatsMeter } from "@/components/events/SeatsMeter";
+import { ScrollReveal } from "@/components/motion/ScrollReveal";
 import { Ticket3D } from "@/components/tickets/Ticket3D";
 import { Stamp } from "./Stamp";
+import { totalTickets } from "@/content/catalogue";
 import type { HomeContent } from "@/content/home";
+import { dateParts, formatDate, formatPrice, formatTime } from "@/lib/format";
+import type { EventInventory } from "@/lib/api/types";
+import type { Locale } from "@/lib/i18n";
+import type { Messages } from "@/lib/messages";
 
-type Step = HomeContent["steps"]["items"][number];
+const TICKETS = 2;
 
-function StepTicket({ step, index, width }: { step: Step; index: number; width: number }) {
-  const tone = index === 3 ? "confirmed" : "pending";
+interface WindowProps {
+  event: EventInventory;
+  locale: Locale;
+  m: Messages;
+}
+
+function FakeButton({ children }: { children: ReactNode }) {
+  return <span className="block rounded-[10px] bg-forest px-3 py-2.5 text-center text-sm font-semibold text-surface">{children}</span>;
+}
+
+function ChooseWindow({ event, locale, m }: WindowProps) {
+  const d = dateParts(event.startsAt, locale);
   return (
-    <Ticket3D
-      width={width}
-      variant={index === 3 ? "surface" : index === 1 ? "sage" : "paper"}
-      kicker={step.ticketKicker}
-      title="Hrom a ticho"
-      meta={[
-        { label: "DATE", value: "14.02." },
-        { label: "ROW", value: "6" },
-        { label: "QTY", value: index >= 2 ? "2" : "–" },
-      ]}
-      code="PF-0004"
-      stub={step.stamp ? <Stamp text={step.stamp} tone={tone} /> : undefined}
-      tilt={{ x: 6, y: -14, z: -3 }}
-    />
+    <>
+      <div className="flex flex-wrap gap-1.5">
+        {[m.categories[event.category].title, event.venue.city].map((filter) => (
+          <span key={filter} className="flex items-center gap-1 rounded-full border border-line bg-paper px-2.5 py-1 text-xs text-forest">
+            {filter}
+            <ChevronDown className="size-3" />
+          </span>
+        ))}
+      </div>
+      <div className="mt-4 flex gap-3">
+        <span className="flex w-12 shrink-0 flex-col items-center justify-center rounded-[10px] bg-sage/70 py-2 text-forest">
+          <span className="font-display text-xl font-extrabold leading-none">{d.day}</span>
+          <span className="label-mono mt-1 !text-[0.62rem]">{d.month}</span>
+        </span>
+        <span className="min-w-0">
+          <strong className="block font-display text-[0.95rem] leading-snug tracking-[-0.03em] text-forest">{event.event}</strong>
+          <span className="mt-1 flex items-start gap-1 text-xs leading-snug text-muted">
+            <MapPin className="mt-px size-3 shrink-0" />
+            {event.venue.name}
+          </span>
+        </span>
+      </div>
+      <SeatsMeter left={event.capacity} total={totalTickets(event)} locale={locale} m={m} className="mt-auto" />
+      <p className="mt-3 flex items-baseline justify-between">
+        <span className="font-display font-bold tracking-[-0.03em] text-forest">{formatPrice(event.ticketPrice, locale)}</span>
+        <span className="text-xs text-muted">{m.event.perTicket}</span>
+      </p>
+    </>
   );
 }
 
-// Four steps; on large screens the ticket stays in view and changes with the step being read
-export function BookingSteps({ c }: { c: HomeContent["steps"] }) {
-  const [active, setActive] = useState(0);
-  const refs = useRef<(HTMLLIElement | null)[]>([]);
-  const reduce = useReducedMotion();
-
-  useEffect(() => {
-    // The step whose middle is nearest the viewport's middle is the active one (both scroll directions)
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            const index = refs.current.indexOf(entry.target as HTMLLIElement);
-            if (index >= 0) setActive(index);
-          }
-        }
-      },
-      { rootMargin: "-45% 0px -45% 0px" },
-    );
-    refs.current.forEach((el) => el && observer.observe(el));
-    return () => observer.disconnect();
-  }, []);
-
+function SignInWindow({ m }: WindowProps) {
   return (
-    <section aria-labelledby="steps-title" className="relative bg-sage/45 py-24 lg:py-32">
+    <>
+      <span className="grid size-10 place-items-center rounded-[12px] bg-sage text-forest">
+        <UserRound className="size-5" />
+      </span>
+      <strong className="mt-3 block font-display text-[0.95rem] leading-snug tracking-[-0.03em] text-forest">{m.booking.signIn.title}</strong>
+      <span className="mt-2 flex items-start gap-1.5 text-xs leading-snug text-muted">
+        <Check className="mt-px size-3.5 shrink-0 text-forest" />
+        {m.booking.signIn.note}
+      </span>
+      <div className="mt-auto">
+        <FakeButton>{m.booking.signIn.button}</FakeButton>
+      </div>
+    </>
+  );
+}
+
+function BookWindow({ event, locale, m }: WindowProps) {
+  return (
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-medium text-forest">{m.booking.tickets}</span>
+        <span className="flex items-center gap-2.5 rounded-[10px] border border-line bg-paper px-2.5 py-1.5 text-forest">
+          <Minus className="size-3.5" />
+          <span className="font-display text-sm font-bold">{TICKETS}</span>
+          <Plus className="size-3.5" />
+        </span>
+      </div>
+      <div className="mt-4 flex items-baseline justify-between border-t border-dashed border-line pt-3">
+        <span className="text-sm text-muted">{m.booking.total}</span>
+        <span className="font-display text-lg font-bold tracking-[-0.03em] text-forest">{formatPrice(event.ticketPrice * TICKETS, locale)}</span>
+      </div>
+      <div className="mt-3">
+        <FakeButton>{m.booking.book}</FakeButton>
+      </div>
+      <span className="mt-auto flex items-start gap-1.5 pt-3 text-xs leading-snug text-muted">
+        <LoaderCircle className="mt-px size-3.5 shrink-0 animate-spin text-forest" />
+        {m.booking.pending}
+      </span>
+    </>
+  );
+}
+
+function TicketWindow({ event, locale, m }: WindowProps) {
+  const t = m.booking;
+  return (
+    <>
+      <div className="grid flex-1 place-items-center">
+        <Ticket3D
+          width={236}
+          kicker={`${m.categories[event.category].title} · ${event.venue.city}`}
+          title={event.event}
+          meta={[
+            { label: t.ticketLabels.date, value: formatDate(event.startsAt, locale, { day: "2-digit", month: "2-digit" }) },
+            { label: t.ticketLabels.qty, value: String(TICKETS) },
+            { label: t.ticketLabels.total, value: formatPrice(event.ticketPrice * TICKETS, locale) },
+          ]}
+          stub={<Stamp text={t.stamp.CONFIRMED} tone="confirmed" />}
+          tilt={{ x: 6, y: -14, z: -4 }}
+        />
+      </div>
+      <p className="flex justify-between gap-2 border-t border-dashed border-line pt-3 text-xs text-muted">
+        <span>{formatDate(event.startsAt, locale, { weekday: "long" })}</span>
+        <span>{formatTime(event.startsAt, locale)}</span>
+      </p>
+    </>
+  );
+}
+
+const windows = [ChooseWindow, SignInWindow, BookWindow, TicketWindow];
+
+// Four steps side by side, each with a small picture of the screen it happens on
+export function BookingSteps({ c, event, locale, m }: { c: HomeContent["steps"] } & WindowProps) {
+  const bars = [m.nav.events, event.event, m.booking.title, m.nav.myTickets];
+  return (
+    <section aria-labelledby="steps-title" className="relative bg-sage/45 py-20 lg:py-24">
       <div className="site-container">
         <p className="label-mono text-stamp-ink">{c.kicker}</p>
         <h2 id="steps-title" className="mt-3 max-w-[20ch]">
           {c.title}
         </h2>
-        <div className="mt-12 grid grid-cols-1 gap-12 lg:mt-4 lg:grid-cols-2 lg:gap-20">
-          <ol>
-            {c.items.map((step, i) => (
-              <li
-                key={step.title}
-                ref={(el) => {
-                  refs.current[i] = el;
-                }}
-                className="flex gap-5 py-8 lg:min-h-[62vh] lg:items-center lg:py-0"
-              >
-                <span
-                  className={`grid size-11 shrink-0 place-items-center rounded-full border-2 font-mono text-sm font-bold transition-colors duration-500 ${
-                    active === i ? "border-forest bg-forest text-surface" : "border-forest/30 text-forest"
-                  }`}
+        <ol className="mt-10 grid grid-cols-1 gap-x-5 gap-y-10 sm:grid-cols-2 xl:grid-cols-4">
+          {c.items.map((step, i) => {
+            const Window = windows[i];
+            return (
+              <ScrollReveal as="li" key={step.title} delay={0.02 * i} className="flex flex-col">
+                <div
+                  aria-hidden
+                  className="flex h-[17.5rem] flex-col overflow-clip rounded-[16px] border border-line bg-surface shadow-[0_18px_40px_-28px_rgba(20,35,25,.45)]"
                 >
-                  {i + 1}
-                </span>
-                <div className={`min-w-0 transition-opacity duration-500 lg:max-w-md ${active === i ? "opacity-100" : "lg:opacity-45"}`}>
-                  <h3>{step.title}</h3>
-                  <p className="mt-2 text-muted">{step.text}</p>
-                  <div aria-hidden className="mt-6 overflow-clip lg:hidden">
-                    <StepTicket step={step} index={i} width={260} />
+                  <div className="flex items-center gap-1.5 border-b border-line bg-paper px-4 py-2.5">
+                    <span className="size-2 shrink-0 rounded-full bg-stamp" />
+                    <span className="size-2 shrink-0 rounded-full bg-sage-deep" />
+                    <span className="label-mono ml-1.5 truncate !text-[0.62rem] text-muted">{bars[i]}</span>
+                  </div>
+                  <div className="flex min-h-0 flex-1 flex-col p-4">
+                    <Window event={event} locale={locale} m={m} />
                   </div>
                 </div>
-              </li>
-            ))}
-          </ol>
-          <div aria-hidden className="hidden lg:block">
-            <div className="sticky top-[calc(50vh-7rem)] flex justify-center">
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={active}
-                  initial={reduce ? { opacity: 0 } : { opacity: 0, y: 26, rotate: -3 }}
-                  animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, rotate: 0 }}
-                  exit={reduce ? { opacity: 0 } : { opacity: 0, y: -20, rotate: 2 }}
-                  transition={reduce ? { duration: 0.15 } : { type: "spring", stiffness: 260, damping: 26 }}
-                >
-                  <StepTicket step={c.items[active]} index={active} width={420} />
-                </motion.div>
-              </AnimatePresence>
-            </div>
-          </div>
-        </div>
+                <div className="mt-5 flex gap-3">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-forest font-mono text-xs font-bold text-surface">{i + 1}</span>
+                  <div className="min-w-0">
+                    <h3 className="pt-1 !text-[1.1rem]">{step.title}</h3>
+                    <p className="mt-2 text-[0.95rem] leading-relaxed text-muted">{step.text}</p>
+                    <p className="mt-2 text-sm font-medium text-forest">{step.detail}</p>
+                  </div>
+                </div>
+              </ScrollReveal>
+            );
+          })}
+        </ol>
       </div>
     </section>
   );
