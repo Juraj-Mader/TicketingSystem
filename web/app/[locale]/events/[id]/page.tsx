@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { breadcrumbLd } from "@/lib/structuredData";
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -9,6 +12,7 @@ import { demoCatalogue, events, totalTickets } from "@/content/catalogue";
 import { toEventView } from "@/content/events";
 import { formatDate, formatEventDate, formatNumber, formatTime } from "@/lib/format";
 import { BookingPanel } from "@/components/booking/BookingPanel";
+import { VenueMap } from "@/components/events/VenueMap";
 import { Ticket3D } from "@/components/tickets/Ticket3D";
 import { ParallaxLayer } from "@/components/motion/ParallaxLayer";
 import { ScrollReveal } from "@/components/motion/ScrollReveal";
@@ -27,10 +31,7 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/events/[
   const event = await findEvent(params);
   if (!event) return {};
   const view = toEventView(event, locale);
-  return {
-    title: `${event.event} · ${event.venue.city}`,
-    description: view.content.description,
-  };
+  return pageMetadata(locale, `/events/${event.eventId}`, { title: `${event.event} · ${event.venue.city}`, description: view.content.description });
 }
 
 // The event comes from the URL, so it renders inside Suspense: the page shell (header, footer) is shared
@@ -78,6 +79,13 @@ async function EventDetails({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <>
+      <JsonLd
+        data={breadcrumbLd([
+          { name: t.breadcrumb, path: `/${locale}/events` },
+          { name: m.categories[event.category].title, path: `/${locale}/events?category=${event.category}` },
+          { name: event.event, path: `/${locale}/events/${event.eventId}` },
+        ])}
+      />
       <header className="relative isolate overflow-clip pb-10 pt-[calc(var(--header-offset)+2.5rem)] lg:pb-16 lg:pt-[calc(var(--header-offset)+3.5rem)]">
         <div aria-hidden className="dot-matrix absolute inset-0 -z-20 opacity-50 [mask-image:linear-gradient(to_bottom,#000,transparent)]" />
         <div aria-hidden className="absolute -right-48 -top-40 -z-20 size-[40rem] rounded-full bg-[radial-gradient(circle,var(--color-sage)_0%,transparent_65%)]" />
@@ -184,7 +192,9 @@ async function EventDetails({ params }: { params: Promise<{ id: string }> }) {
                   {m.event.capacity}: <span className="font-mono text-ink">{formatNumber(event.venue.totalCapacity, locale)}</span>
                 </p>
               </div>
-              <div id="venue-map" className="mt-4" />
+              <div id="venue-map" className="mt-4">
+                <VenueMap venue={event.venue} />
+              </div>
             </section>
           </ScrollReveal>
         </div>

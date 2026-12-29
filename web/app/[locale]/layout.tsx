@@ -6,6 +6,8 @@ import { getMessages } from "@/lib/messages";
 import { I18nProvider } from "@/components/providers/I18nProvider";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
+import { ConsentManager } from "@/components/consent/ConsentManager";
+import { site } from "@/content/site";
 import "../globals.css";
 
 const martian = Martian_Mono({
@@ -24,7 +26,10 @@ const plex = IBM_Plex_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Perfora",
+  metadataBase: new URL(site.url),
+  title: { default: "Perfora", template: "%s · Perfora" },
+  applicationName: "Perfora",
+  formatDetection: { telephone: false, email: false, address: false },
 };
 
 export const viewport: Viewport = {
@@ -47,6 +52,7 @@ export default async function LocaleLayout({ children }: LayoutProps<"/[locale]"
             {children}
           </main>
           <Footer locale={locale} m={messages} />
+          <ConsentManager />
         </I18nProvider>
       </body>
     </html>

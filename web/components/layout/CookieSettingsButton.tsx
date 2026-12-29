@@ -1,6 +1,6 @@
 "use client";
 
-export const OPEN_CONSENT = "perfora:open-consent";
+import { OPEN_CONSENT } from "@/lib/consent";
 
 // Reopens the cookie preferences (the consent manager listens for this event)
 export function CookieSettingsButton({ label, className = "" }: { label: string; className?: string }) {

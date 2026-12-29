@@ -181,6 +181,33 @@ const sk: Messages = {
     loadError: "Rezervácie sa nepodarilo načítať. Skúste to znova.",
     retry: "Skúsiť znova",
   },
+  consent: {
+    title: "Cookies a úložisko",
+    text: "Ukladáme len to, čo stránka potrebuje na fungovanie: váš jazyk, vaše voľby a ukážkové rezervácie. S vaším súhlasom aj počítame zobrazenia stránok (bez cookies) a zobrazujeme mapy z OpenStreetMap.",
+    acceptAll: "Prijať všetko",
+    rejectAll: "Odmietnuť nepotrebné",
+    customize: "Prispôsobiť",
+    save: "Uložiť výber",
+    close: "Zavrieť",
+    prefsTitle: "Nastavenia cookies",
+    prefsText: "Vyberte, čo môže táto stránka používať. Zmeniť to môžete kedykoľvek cez Nastavenia cookies v pätičke.",
+    always: "Vždy zapnuté",
+    details: "Čo sa ukladá",
+    categories: {
+      necessary: { title: "Nevyhnutné", text: "Jazyk, vaše voľby cookies, ukážkové rezervácie a ochrana pred spamom. Bez nich stránka nefunguje." },
+      analytics: { title: "Analytika", text: "Anonymné počty zobrazení stránok z Vercel Web Analytics. Bez cookies, bez profilu." },
+      media: { title: "Externé médiá", text: "Mapy miest konania z OpenStreetMap. Načítanie mapy pošle vašu IP adresu OpenStreetMap." },
+    },
+    columns: { name: "Názov", provider: "Poskytovateľ", purpose: "Účel", duration: "Doba" },
+    kinds: { cookie: "Cookie", localStorage: "Lokálne úložisko", sessionStorage: "Úložisko relácie", service: "Služba" },
+    map: {
+      title: "Mapa z OpenStreetMap",
+      text: "Načítanie mapy pošle vašu IP adresu OpenStreetMap. Tlačidlom Načítať mapu povolíte externé médiá na tejto stránke.",
+      button: "Načítať mapu",
+      open: "Otvoriť v OpenStreetMap",
+      frameTitle: "Mapa: {venue}",
+    },
+  },
   footer: {
     summary:
       "Predaj vstupeniek, ktorý každé miesto započíta práve raz. Portfóliový projekt postavený na mikroslužbách v Jave.",

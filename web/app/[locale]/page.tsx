@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { faqLd, organizationLd, websiteLd } from "@/lib/structuredData";
+import { pageMetadata } from "@/lib/seo";
 import { getLocale } from "@/lib/locale";
 import { getHomeContent } from "@/content/home";
 import { demoCatalogue, venues } from "@/content/catalogue";
@@ -17,7 +20,7 @@ import { Perforation } from "@/components/ui/Perforation";
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const c = getHomeContent(locale);
-  return { title: { absolute: c.meta.title }, description: c.meta.description };
+  return pageMetadata(locale, "", { title: c.meta.title, description: c.meta.description, absoluteTitle: true });
 }
 
 export default async function HomePage() {
@@ -26,6 +29,9 @@ export default async function HomePage() {
 
   return (
     <>
+      <JsonLd data={organizationLd()} />
+      <JsonLd data={websiteLd(locale, c.meta.description)} />
+      <JsonLd data={faqLd(c.faq.items)} />
       <Hero locale={locale} c={c.hero} />
 
       <section aria-labelledby="rail-title" className="pb-12 pt-4">

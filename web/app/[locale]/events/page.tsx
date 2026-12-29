@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { Suspense } from "react";
 import { getLocale } from "@/lib/locale";
 import { getMessages } from "@/lib/messages";
@@ -9,8 +10,9 @@ import { EventsBrowser } from "@/components/events/EventsBrowser";
 import { EventCard } from "@/components/events/EventCard";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const m = getMessages(await getLocale());
-  return { title: m.eventsPage.title.replace(/\.$/, ""), description: m.eventsPage.lead };
+  const locale = await getLocale();
+  const m = getMessages(locale);
+  return pageMetadata(locale, "/events", { title: m.eventsPage.title.replace(/\.$/, ""), description: m.eventsPage.lead });
 }
 
 export default async function EventsPage() {

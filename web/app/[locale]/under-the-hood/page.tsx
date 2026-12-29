@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { Bot, Container, Gauge, KeyRound, LockKeyhole, ScrollText, ShieldCheck, type LucideIcon } from "lucide-react";
 import { FaGithub } from "react-icons/fa6";
 import { getLocale } from "@/lib/locale";
@@ -12,8 +13,9 @@ import { ScrollReveal } from "@/components/motion/ScrollReveal";
 import { ArchitectureDiagram } from "@/components/sections/hood/ArchitectureDiagram";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = getHoodContent(await getLocale());
-  return { title: t.meta.title, description: t.meta.description };
+  const locale = await getLocale();
+  const t = getHoodContent(locale);
+  return pageMetadata(locale, "/under-the-hood", { title: t.meta.title, description: t.meta.description });
 }
 
 const securityIcons: LucideIcon[] = [KeyRound, ShieldCheck, Bot, Gauge, LockKeyhole, ScrollText, Container];

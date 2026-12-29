@@ -180,6 +180,33 @@ const en = {
     loadError: "Your bookings couldn't be loaded. Please try again.",
     retry: "Try again",
   },
+  consent: {
+    title: "Cookies and storage",
+    text: "We store only what the site needs to work: your language, your choices and your demo bookings. With your OK we also count page views (without cookies) and show venue maps from OpenStreetMap.",
+    acceptAll: "Accept all",
+    rejectAll: "Reject non-essential",
+    customize: "Customize",
+    save: "Save selection",
+    close: "Close",
+    prefsTitle: "Cookie preferences",
+    prefsText: "Choose what this site may use. You can change it any time with Cookie settings in the footer.",
+    always: "Always on",
+    details: "What is stored",
+    categories: {
+      necessary: { title: "Strictly necessary", text: "Language, your cookie choices, the demo bookings and spam protection. The site can't work without them." },
+      analytics: { title: "Analytics", text: "Anonymous page-view counts from Vercel Web Analytics. No cookies, no profile." },
+      media: { title: "External media", text: "Venue maps from OpenStreetMap. Loading a map sends your IP address to OpenStreetMap." },
+    },
+    columns: { name: "Name", provider: "Provider", purpose: "Purpose", duration: "Duration" },
+    kinds: { cookie: "Cookie", localStorage: "Local storage", sessionStorage: "Session storage", service: "Service" },
+    map: {
+      title: "Map from OpenStreetMap",
+      text: "Loading the map sends your IP address to OpenStreetMap. Choosing Load map allows external media on this site.",
+      button: "Load map",
+      open: "Open in OpenStreetMap",
+      frameTitle: "Map of {venue}",
+    },
+  },
   footer: {
     summary:
       "A ticket shop that counts every seat exactly once. Built as a portfolio project on top of a Java microservice system.",

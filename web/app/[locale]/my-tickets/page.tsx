@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getLocale } from "@/lib/locale";
 import { getMessages } from "@/lib/messages";
 import { demoCatalogue } from "@/content/catalogue";
@@ -6,9 +7,10 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { MyTickets } from "@/components/tickets/MyTickets";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const m = getMessages(await getLocale());
+  const locale = await getLocale();
+  const m = getMessages(locale);
   // Personal page: nothing here for search engines
-  return { title: m.myTickets.kicker, description: m.myTickets.lead, robots: { index: false, follow: true } };
+  return pageMetadata(locale, "/my-tickets", { title: m.myTickets.kicker, description: m.myTickets.lead, noindex: true });
 }
 
 export default async function MyTicketsPage() {
