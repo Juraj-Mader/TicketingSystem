@@ -11,6 +11,12 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.jdbc.CannotGetJdbcConnectionException;
+import org.springframework.orm.jpa.JpaSystemException;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.hibernate.exception.JDBCConnectionException;
+
+import java.sql.SQLRecoverableException;
+import java.sql.SQLTransientConnectionException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -37,6 +43,18 @@ class OrderErrorHandlerConfigTest {
         assertKeepsRetrying(listenerFailure(new HttpServerErrorException(HttpStatus.SERVICE_UNAVAILABLE)));
         assertKeepsRetrying(listenerFailure(new ResourceAccessException("Connection refused")));
         assertKeepsRetrying(listenerFailure(new CannotGetJdbcConnectionException("database down")));
+    }
+
+    // What JPA really throws when the orders database is down: the transaction can't start because the
+    // pool has no connection. It must wait like any outage, not end up in the dead-letter topic.
+    @Test
+    void ordersDatabaseDown_asJpaReportsIt_isRetriedWithoutLimit() {
+        assertKeepsRetrying(listenerFailure(new CannotCreateTransactionException(
+                "Could not open JPA EntityManager for transaction",
+                new JDBCConnectionException("Unable to acquire JDBC Connection",
+                        new SQLTransientConnectionException("HikariPool-1 - Connection is not available")))));
+        assertKeepsRetrying(listenerFailure(new JpaSystemException(
+                new RuntimeException(new SQLRecoverableException("Communications link failure")))));
     }
 
     // Anything unexpected: 6 attempts (1 s, 2 s, 4 s, 8 s, 16 s apart), then the dead-letter topic

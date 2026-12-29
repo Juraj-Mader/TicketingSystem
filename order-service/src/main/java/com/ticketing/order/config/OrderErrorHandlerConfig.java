@@ -15,7 +15,12 @@ import org.springframework.util.backoff.BackOff;
 import org.springframework.util.backoff.ExponentialBackOff;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.client.ResourceAccessException;
+import org.hibernate.exception.JDBCConnectionException;
+
+import java.sql.SQLRecoverableException;
+import java.sql.SQLTransientException;
 
 // How the booking-events listener handles failures (Spring Boot gives this bean to the listener container):
 // - an outage (inventory down or slow, our token refused, the database unreachable) is retried with a growing
@@ -63,7 +68,11 @@ public class OrderErrorHandlerConfig {
                     || cause instanceof ResourceAccessException           // inventory unreachable or too slow
                     || cause instanceof DataAccessResourceFailureException   // database unreachable
                     || cause instanceof TransientDataAccessException
-                    || cause instanceof RecoverableDataAccessException) {
+                    || cause instanceof RecoverableDataAccessException
+                    || cause instanceof CannotCreateTransactionException     // no connection for a transaction
+                    || cause instanceof JDBCConnectionException              // Hibernate lost the connection
+                    || cause instanceof SQLTransientException                // pool timeout, lock wait timeout
+                    || cause instanceof SQLRecoverableException) {           // connection dropped
                 return true;
             }
             if (cause instanceof HttpClientErrorException http
