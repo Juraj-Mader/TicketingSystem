@@ -41,6 +41,12 @@ public class ReservationService {
             // Another call for the same booking won the race and committed first; this one rolled back
             // (its decrement too), so answer with the reservation that was stored
             return existing(bookingId).orElseThrow(() -> e);
+        } catch (NotEnoughTicketsException e) {
+            // The same race when that booking took the last tickets: this call waited for the event row,
+            // found the tickets gone and never reached the insert. Read again outside the transaction
+            // (its snapshot was taken before the winner committed): if the booking has its tickets,
+            // that is the answer, not "sold out".
+            return existing(bookingId).orElseThrow(() -> e);
         }
     }
 

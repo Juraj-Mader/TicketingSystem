@@ -112,6 +112,21 @@ class ReservationIntegrationTest {
         assertThat(reservationRepository.count()).isEqualTo(1);
     }
 
+    // The same race when the booking takes the last tickets: the losers must still see the winner's
+    // reservation, not "sold out" (order-service would reject a booking whose tickets were taken)
+    @Test
+    void reserve_sameBookingInParallel_lastTickets_allGetTheReservation() throws Exception {
+        setLeftCapacity(3L);
+        String bookingId = newBookingId();
+
+        List<ReservationResult> results = runInParallel(10, () -> reservationService.reserve(1L, bookingId, 3L));
+
+        assertThat(results).hasSize(10);
+        assertThat(results).filteredOn(ReservationResult::created).hasSize(1);
+        assertThat(results).allSatisfy(result -> assertThat(result.reservation().bookingId()).isEqualTo(bookingId));
+        assertThat(leftCapacity()).isZero();
+    }
+
     @Test
     void reserve_thirtyBookingsInParallel_neverOversell() throws Exception {
         setLeftCapacity(20L);
