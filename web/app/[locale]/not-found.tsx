@@ -25,7 +25,7 @@ export default async function NotFound() {
   };
 
   return (
-    <section className="site-container grid min-h-[70vh] items-center gap-12 pb-24 pt-[calc(var(--header-offset)+3rem)] lg:grid-cols-2">
+    <section className="site-container grid grid-cols-1 min-h-[70vh] items-center gap-12 pb-24 pt-[calc(var(--header-offset)+3rem)] lg:grid-cols-2">
       <div>
         <p className="label-mono text-stamp-ink">{t.code}</p>
         <h1 className="mt-3 max-w-[16ch]">{t.title}</h1>

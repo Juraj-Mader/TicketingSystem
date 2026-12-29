@@ -45,6 +45,8 @@ export function ContactForm() {
   const [errors, setErrors] = useState<Partial<Record<Field, ContactErrorKey>>>({});
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [status, setStatus] = useState<Status>("idle");
+  // The server had no email keys: the message was checked but not delivered, so the visitor must not expect a reply
+  const [simulated, setSimulated] = useState(false);
   const [formError, setFormError] = useState<FormError>(null);
 
   const set = <K extends keyof typeof values>(key: K, value: (typeof values)[K]) => {
@@ -80,6 +82,8 @@ export function ContactForm() {
         body: JSON.stringify({ ...values, turnstileToken: token, locale }),
       });
       if (response.ok) {
+        const sent = (await response.json().catch(() => ({}))) as { simulated?: boolean };
+        setSimulated(sent.simulated === true);
         setStatus("sent");
         return;
       }
@@ -114,8 +118,8 @@ export function ContactForm() {
             <span className="mx-auto grid size-12 place-items-center rounded-full bg-forest text-surface">
               <Check aria-hidden className="size-6" />
             </span>
-            <h3 className="mt-5">{t.successTitle}</h3>
-            <p className="mt-2 text-muted">{t.successText}</p>
+            <h3 className="mt-5">{simulated ? t.simulatedTitle : t.successTitle}</h3>
+            <p className="mt-2 text-muted">{simulated ? t.simulatedText : t.successText}</p>
             <div className="mt-6 flex justify-center">
               <Button
                 variant="secondary"

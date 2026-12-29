@@ -78,6 +78,8 @@ const cs: Messages = {
     sending: "Odesílá se…",
     successTitle: "Zpráva odeslána.",
     successText: "Děkujeme, odpovíme do jednoho pracovního dne.",
+    simulatedTitle: "Ukázka: zpráva nebyla doručena.",
+    simulatedText: "Tohle je ukázkový projekt, takže se nic neodeslalo a nikdo neodpoví. Kontroly i ochrana proti spamu ale proběhly doopravdy.",
     another: "Poslat další",
     errors: {
       required: "Vyplňte prosím toto pole.",
@@ -131,7 +133,7 @@ const cs: Messages = {
     signIn: {
       title: "K rezervaci se přihlaste",
       text: "Rezervace se vedou pod zákaznickým účtem. Tato ukázka má jednoho společného ukázkového zákazníka, takže nic nevyplňujete.",
-      button: "Pokračovat jako ukázkový zákazník",
+      button: "Vstoupit do ukázky",
       cancel: "Zrušit",
       note: "Žádné heslo, žádné osobní údaje. Ve skutečném systému je to přihlášení přes Keycloak.",
     },
@@ -163,7 +165,7 @@ const cs: Messages = {
     lead: "Všechny rezervace, které jste v této ukázce udělali, se stavem, který jim dal backend. Čekající rezervace se aktualizují samy.",
     signInTitle: "Přihlaste se a uvidíte své vstupenky",
     signInText: "Rezervace patří k zákaznickému účtu. Ukázka má jednoho společného zákazníka, takže přihlášení je jedno kliknutí.",
-    signInButton: "Přihlásit se jako ukázkový zákazník",
+    signInButton: "Přihlásit se (demo)",
     emptyTitle: "Zatím žádné rezervace",
     emptyText: "Vyberte si akci a zarezervujte místo. Do vteřiny se objeví tady.",
     browse: "Procházet akce",

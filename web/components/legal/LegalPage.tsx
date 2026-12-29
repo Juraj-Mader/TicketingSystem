@@ -17,7 +17,7 @@ export function LegalPage({ locale, legal, doc, kicker, children }: { locale: Lo
       <PageHeader kicker={kicker} title={doc.title} lead={doc.lead}>
         <p className="label-mono mt-6 text-muted">{fill(legal.updated, { date: updated })}</p>
       </PageHeader>
-      <div className="site-container grid gap-12 pb-24 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-16">
+      <div className="site-container grid grid-cols-1 gap-12 pb-24 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-16">
         <nav aria-labelledby="toc-title" className="lg:sticky lg:top-[calc(var(--header-offset)+2rem)] lg:self-start">
           <p id="toc-title" className="label-mono text-stamp-ink">
             {legal.onThisPage}

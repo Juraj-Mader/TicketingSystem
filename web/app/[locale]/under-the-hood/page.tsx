@@ -74,7 +74,7 @@ export default async function UnderTheHoodPage() {
 
       {/* Booking flow */}
       <section id="booking-flow" aria-labelledby="flow-title" className={`bg-surface py-16 lg:py-24 ${anchor}`}>
-        <div className="site-container grid gap-12 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-20">
+        <div className="site-container grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-20">
           <div className="lg:sticky lg:top-[calc(var(--header-offset)+2rem)] lg:self-start">
             <SectionHeading id="flow-title" kicker={t.flow.kicker} title={t.flow.title} />
           </div>
@@ -201,7 +201,7 @@ export default async function UnderTheHoodPage() {
       {/* Tech stack */}
       <section aria-labelledby="stack-title" className="site-container py-16 lg:py-24">
         <SectionHeading id="stack-title" kicker={t.stack.kicker} title={t.stack.title} />
-        <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           {[
             { label: t.stack.backend, items: backendStack },
             { label: t.stack.web, items: webStack },

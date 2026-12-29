@@ -4,7 +4,8 @@ import { faqLd, organizationLd, websiteLd } from "@/lib/structuredData";
 import { pageMetadata } from "@/lib/seo";
 import { getLocale } from "@/lib/locale";
 import { getHomeContent } from "@/content/home";
-import { demoCatalogue, venues } from "@/content/catalogue";
+import { venues } from "@/content/catalogue";
+import { getDemoCatalogue } from "@/content/demoCatalogue.server";
 import { Hero } from "@/components/sections/home/Hero";
 import { EventRail } from "@/components/sections/home/EventRail";
 import { PromiseSection } from "@/components/sections/home/PromiseSection";
@@ -26,13 +27,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function HomePage() {
   const locale = await getLocale();
   const c = getHomeContent(locale);
+  const catalogue = await getDemoCatalogue();
 
   return (
     <>
       <JsonLd data={organizationLd()} />
       <JsonLd data={websiteLd(locale, c.meta.description)} />
       <JsonLd data={faqLd(c.faq.items)} />
-      <Hero locale={locale} c={c.hero} />
+      <Hero locale={locale} c={c.hero} catalogue={catalogue} />
 
       <section aria-labelledby="rail-title" className="pb-12 pt-4">
         <div className="site-container">
@@ -49,7 +51,7 @@ export default async function HomePage() {
           />
         </div>
         <div className="mt-8">
-          <EventRail initial={demoCatalogue} prev={c.rail.prev} next={c.rail.next} label={c.rail.title} />
+          <EventRail initial={catalogue} prev={c.rail.prev} next={c.rail.next} label={c.rail.title} />
         </div>
       </section>
 
@@ -61,7 +63,7 @@ export default async function HomePage() {
         <div className="site-container">
           <SectionHeading id="venues-title" kicker={c.venues.kicker} title={c.venues.title} lead={c.venues.lead} />
           <div className="mt-12">
-            <VenuesLedger venues={venues} initial={demoCatalogue} c={c.venues} />
+            <VenuesLedger venues={venues} initial={catalogue} c={c.venues} />
           </div>
         </div>
       </section>

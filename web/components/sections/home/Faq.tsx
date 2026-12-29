@@ -35,7 +35,7 @@ function Item({ q, a, defaultOpen }: { q: string; a: string; defaultOpen?: boole
 export function Faq({ c }: { c: HomeContent["faq"] }) {
   return (
     <section aria-labelledby="faq-title" className="py-24 lg:py-28">
-      <div className="site-container grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-20">
+      <div className="site-container grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-20">
         <div>
           <p className="label-mono text-stamp-ink">{c.kicker}</p>
           <h2 id="faq-title" className="mt-3">

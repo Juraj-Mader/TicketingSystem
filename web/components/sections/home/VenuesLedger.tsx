@@ -53,7 +53,7 @@ function Row({ venue, index, events, c }: { venue: Venue; index: number; events:
           {events.length === 0 ? (
             <p className="pb-6 pl-[3.2rem] text-sm text-muted md:pl-16">{c.noEvents}</p>
           ) : (
-            <ul className="grid gap-2 pb-6 pl-[3.2rem] md:grid-cols-2 md:pl-16">
+            <ul className="grid grid-cols-1 gap-2 pb-6 pl-[3.2rem] md:grid-cols-2 md:pl-16">
               {events.map((event) => (
                 <li key={event.eventId}>
                   <Link href={`/${locale}/events/${event.eventId}`} className="flex items-baseline gap-3 rounded-[10px] border border-line bg-surface px-4 py-3 transition-colors hover:border-forest">

@@ -3,11 +3,11 @@ import { Button, ButtonRow } from "@/components/ui/Button";
 import { Ticket3D } from "@/components/tickets/Ticket3D";
 import { ParallaxLayer } from "@/components/motion/ParallaxLayer";
 import { NextEventBadge } from "./NextEventBadge";
-import { demoCatalogue } from "@/content/catalogue";
 import type { HomeContent } from "@/content/home";
 import type { Locale } from "@/lib/i18n";
+import type { EventInventory } from "@/lib/api/types";
 
-export function Hero({ locale, c }: { locale: Locale; c: HomeContent["hero"] }) {
+export function Hero({ locale, c, catalogue }: { locale: Locale; c: HomeContent["hero"]; catalogue: EventInventory[] }) {
   return (
     <section aria-labelledby="hero-title" className="relative isolate overflow-clip">
       {/* Texture: dot matrix, a sage glow and fine grain */}
@@ -15,7 +15,7 @@ export function Hero({ locale, c }: { locale: Locale; c: HomeContent["hero"] }) 
       <div aria-hidden className="absolute -right-40 -top-32 -z-20 size-[46rem] rounded-full bg-[radial-gradient(circle,var(--color-sage)_0%,transparent_65%)]" />
       <div aria-hidden className="grain absolute inset-0 -z-10 opacity-[0.18] mix-blend-multiply" />
 
-      <div className="site-container relative grid min-h-[min(86svh,820px)] items-center gap-10 pb-16 pt-[calc(var(--header-offset)+2.5rem)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:pb-24">
+      <div className="site-container relative grid grid-cols-1 min-h-[min(86svh,820px)] items-center gap-10 pb-16 pt-[calc(var(--header-offset)+2.5rem)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:pb-24">
         <div className="relative z-10 max-w-[40rem]">
           <p className="label-mono animate-rise text-stamp-ink">{c.kicker}</p>
           <h1 id="hero-title" className="mt-4 animate-rise [animation-delay:80ms]">
@@ -31,7 +31,7 @@ export function Hero({ locale, c }: { locale: Locale; c: HomeContent["hero"] }) 
             </Button>
           </ButtonRow>
           <div className="mt-10 flex animate-rise flex-col gap-4 [animation-delay:320ms] sm:flex-row sm:flex-wrap sm:items-center">
-            <NextEventBadge initial={demoCatalogue} label={c.nextEvent} seatsLeft={c.seatsLeft} />
+            <NextEventBadge initial={catalogue} label={c.nextEvent} seatsLeft={c.seatsLeft} />
             <ul className="space-y-1.5 text-sm text-muted">
               {[c.cap, c.cities].map((item) => (
                 <li key={item} className="flex items-center gap-2">

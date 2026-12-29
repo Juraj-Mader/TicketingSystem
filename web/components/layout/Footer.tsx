@@ -53,7 +53,7 @@ export async function Footer({ locale, m }: { locale: Locale; m: Messages }) {
       </ParallaxLayer>
 
       <div className="site-gutter relative pb-8 pt-16 lg:pt-20">
-        <div className="grid gap-12 lg:grid-cols-[1.4fr_repeat(4,minmax(0,1fr))] lg:gap-8">
+        <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1.4fr_repeat(4,minmax(0,1fr))] lg:gap-8">
           <div className="max-w-sm">
             <Logo locale={locale} tone="light" />
             <p className="mt-5 text-[0.95rem] leading-relaxed text-sage/85">{m.footer.summary}</p>

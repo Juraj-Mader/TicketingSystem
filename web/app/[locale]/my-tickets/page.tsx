@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/seo";
 import { getLocale } from "@/lib/locale";
 import { getMessages } from "@/lib/messages";
-import { demoCatalogue } from "@/content/catalogue";
+import { getDemoCatalogue } from "@/content/demoCatalogue.server";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { MyTickets } from "@/components/tickets/MyTickets";
 
@@ -20,7 +20,7 @@ export default async function MyTicketsPage() {
       <PageHeader kicker={m.myTickets.kicker} title={m.myTickets.title} lead={m.myTickets.lead} />
       <section className="site-container pb-24">
         <div className="max-w-4xl">
-          <MyTickets catalogue={demoCatalogue} />
+          <MyTickets catalogue={await getDemoCatalogue()} />
         </div>
       </section>
     </>

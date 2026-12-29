@@ -8,7 +8,8 @@ import { Suspense } from "react";
 import { CalendarDays, ChevronRight, Clock, MapPin, Users } from "lucide-react";
 import { getLocale } from "@/lib/locale";
 import { getMessages } from "@/lib/messages";
-import { demoCatalogue, events, totalTickets } from "@/content/catalogue";
+import { events, totalTickets } from "@/content/catalogue";
+import { getDemoCatalogue } from "@/content/demoCatalogue.server";
 import { toEventView } from "@/content/events";
 import { formatDate, formatEventDate, formatNumber, formatTime } from "@/lib/format";
 import { BookingPanel } from "@/components/booking/BookingPanel";
@@ -23,7 +24,7 @@ export async function generateStaticParams() {
 
 async function findEvent(params: Promise<{ id: string }>) {
   const { id } = await params;
-  return demoCatalogue.find((event) => String(event.eventId) === id);
+  return (await getDemoCatalogue()).find((event) => String(event.eventId) === id);
 }
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/events/[id]">): Promise<Metadata> {
@@ -55,7 +56,7 @@ function EventSkeleton() {
           <div key={i} className="h-10 rounded-[10px] bg-line/40" />
         ))}
       </div>
-      <div className="mt-16 grid gap-12 lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="mt-16 grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="h-48 rounded-[16px] bg-line/30" />
         <div className="h-96 rounded-[20px] bg-line/30" />
       </div>
@@ -146,7 +147,7 @@ async function EventDetails({ params }: { params: Promise<{ id: string }> }) {
         </div>
       </header>
 
-      <div className="site-container grid gap-12 pb-24 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-16">
+      <div className="site-container grid grid-cols-1 gap-12 pb-24 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-16">
         <div className="order-2 min-w-0 lg:order-1">
           <ScrollReveal>
             <section aria-labelledby="about-title">

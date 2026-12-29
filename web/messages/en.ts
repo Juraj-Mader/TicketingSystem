@@ -77,6 +77,8 @@ const en = {
     sending: "Sending…",
     successTitle: "Message sent.",
     successText: "Thanks, we'll reply within one working day.",
+    simulatedTitle: "Demo: message not delivered.",
+    simulatedText: "This is a portfolio demo, so nothing was sent and no one will reply. The checks and the spam protection did run for real.",
     another: "Send another",
     errors: {
       required: "Please fill this in.",
@@ -130,7 +132,7 @@ const en = {
     signIn: {
       title: "Sign in to book",
       text: "Bookings are kept under a customer account. This demo has one shared demo customer, so there is nothing to type.",
-      button: "Continue as demo customer",
+      button: "Enter the demo",
       cancel: "Cancel",
       note: "No password, no personal data. In the real system this is a Keycloak sign-in.",
     },

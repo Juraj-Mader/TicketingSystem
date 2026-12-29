@@ -6,7 +6,7 @@ import type { HomeContent } from "@/content/home";
 export function PromiseSection({ c }: { c: HomeContent["promise"] }) {
   return (
     <section aria-labelledby="promise-title" className="relative isolate overflow-clip py-24 lg:py-32">
-      <div className="site-container grid gap-14 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+      <div className="site-container grid grid-cols-1 gap-14 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         <div>
           <ScrollReveal>
             <p className="label-mono text-stamp-ink">{c.kicker}</p>

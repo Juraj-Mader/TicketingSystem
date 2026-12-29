@@ -3,7 +3,8 @@ import { pageMetadata } from "@/lib/seo";
 import { Suspense } from "react";
 import { getLocale } from "@/lib/locale";
 import { getMessages } from "@/lib/messages";
-import { demoCatalogue, totalTickets } from "@/content/catalogue";
+import { totalTickets } from "@/content/catalogue";
+import { getDemoCatalogue } from "@/content/demoCatalogue.server";
 import { sortByDate } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EventsBrowser } from "@/components/events/EventsBrowser";
@@ -18,6 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function EventsPage() {
   const locale = await getLocale();
   const m = getMessages(locale);
+  const catalogue = await getDemoCatalogue();
   return (
     <>
       <PageHeader kicker={m.eventsPage.kicker} title={m.eventsPage.title} lead={m.eventsPage.lead} />
@@ -26,7 +28,7 @@ export default async function EventsPage() {
         <Suspense
           fallback={
             <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              {sortByDate(demoCatalogue).map((event) => (
+              {sortByDate(catalogue).map((event) => (
                 <li key={event.eventId}>
                   <EventCard event={event} total={totalTickets(event)} locale={locale} m={m} className="h-full" />
                 </li>
@@ -34,7 +36,7 @@ export default async function EventsPage() {
             </ul>
           }
         >
-          <EventsBrowser initial={demoCatalogue} />
+          <EventsBrowser initial={catalogue} />
         </Suspense>
       </section>
     </>

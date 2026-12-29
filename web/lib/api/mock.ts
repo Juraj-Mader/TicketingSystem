@@ -8,6 +8,7 @@ import {
   type ProblemDetail,
   type TicketingApi,
 } from "./types";
+import { rollForward } from "../upcoming";
 
 // Sample-data mode: behaves like the gateway + booking + order + inventory, in the browser.
 // - POST answers like the 202: PENDING, then the booking settles on a later read, the way the real one
@@ -119,8 +120,9 @@ export function createMockApi({ storage, now = Date.now, catalogue }: MockApiOpt
     return state;
   };
 
+  // Tickets left from this visitor's demo state; a date that has passed moves on a year (lib/upcoming.ts)
   const eventView = (state: DemoState, event: EventInventory): EventInventory => ({
-    ...event,
+    ...rollForward([event], now())[0],
     capacity: state.left[event.eventId] ?? event.capacity,
   });
 

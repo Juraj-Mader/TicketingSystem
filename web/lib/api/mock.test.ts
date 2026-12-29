@@ -193,6 +193,18 @@ describe("listBookings", () => {
   });
 });
 
+describe("events", () => {
+  it("shows a past event on the same day next year", async () => {
+    clock = Date.parse("2027-03-01T10:00:00Z");
+
+    const events = await api.listEvents();
+
+    expect(events.find((e) => e.eventId === 2)?.startsAt).toBe("2028-02-14T19:00:00");
+    expect(events.find((e) => e.eventId === 1)?.startsAt).toBe("2027-06-12T19:30:00");
+    expect((await api.getEvent(2)).startsAt).toBe("2028-02-14T19:00:00");
+  });
+});
+
 describe("resetDemo", () => {
   it("forgets bookings and restores the seats", async () => {
     await api.createBooking({ eventId: 1, ticketCount: 2 });
