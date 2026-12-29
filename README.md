@@ -92,21 +92,21 @@ Docker's internal network.
 | Feature                  | How                                                                        |
 |--------------------------|----------------------------------------------------------------------------|
 | Single entry point       | only the gateway is reachable from outside; services run on Docker's internal network |
-| Security                 | JWT from Keycloak checked at the gateway and again in booking (issuer, audience); roles via a Role enum; default deny   |
+| Security                 | JWT from Keycloak checked at the gateway and again in booking and inventory (issuer, audience); roles via a Role enum; default deny; order-service calls inventory with its own client-credentials token |
 | Reliable bookings        | outbox in booking and order, idempotent reservations, PENDING → CONFIRMED or REJECTED, dead-letter topic |
 | No overbooking           | capacity is lowered with one atomic SQL update (`left_capacity >= n`), once per booking id |
 | Fault tolerance          | circuit breaker on the booking route with a fallback response              |
 | Clear error responses    | `ProblemDetail` JSON with a stable `code` from an `ErrorCode` enum         |
 | Request validation       | `@Valid` with `@NotNull` and `@Positive` on the booking request            |
 | Ticket limit             | at most 10 tickets per booking (`@Max` on the booking request)             |
-| Rate limiting            | 5 bookings per user per minute at the gateway (Bucket4j); 429 `ProblemDetail` with `Retry-After` |
+| Rate limiting            | at the gateway (Bucket4j): 5 bookings and 60 booking reads per user per minute, 60 catalogue requests per IP per minute; 429 `ProblemDetail` with `Retry-After` |
 | Login protection         | Keycloak temporarily locks an account after 5 failed logins (1 minute, growing up to 15), or for 1 minute after two failed logins less than a second apart (brute-force protection); passwords need 12+ characters and must differ from the username; login and admin events are recorded |
 | Security log             | every 401 and 403 at the gateway is logged to the `SECURITY` logger with user, method, path and IP; line breaks are stripped so nobody can fake log lines |
 | Database per service     | one schema and one MySQL user per service; each user can only reach its own schema |
 | Database migrations      | each service's Flyway creates its own tables and sample data on startup    |
 | API documentation        | Swagger UI per service and aggregated in the gateway                       |
 | Automated tests and CI   | unit, controller and Testcontainers tests run on every push                |
-| Distributed tracing      | one booking = one trace across all services and Kafka (OpenTelemetry)      |
+| Distributed tracing      | OpenTelemetry traces in Grafana Tempo, sample rate set by `TRACING_SAMPLING_PROBABILITY` |
 | Health checks            | readiness checks incl. database; Compose starts services in order          |
 | Hardened containers      | non-root user, pinned image versions, credentials only in `.env`           |
 
@@ -141,6 +141,10 @@ the realm.
 `DEMO_USER_PASSWORD` must be at least 12 characters and differ from the username, because the
 realm has a password policy. Otherwise the realm import fails and Keycloak has no
 `ticketing-security-realm`.
+
+`TRACING_SAMPLING_PROBABILITY` is optional: the share of requests that are traced, from `0.0` to
+`1.0`. It defaults to `1.0` (every request), which suits local work; in production something like
+`0.1` keeps the trace storage small. Outside Docker, set it as an environment variable.
 
 ### Upgrading from an older checkout
 
@@ -250,7 +254,7 @@ anyone signs in.
 | Login                 | Who                               | Role      | Client                                                    |
 |-----------------------|-----------------------------------|-----------|-----------------------------------------------------------|
 | `demo-user`           | a customer (linked to customer 1) | `user`    | `ticketing-web` (public, PKCE only, for browsers)         |
-| `demo-user`           | the same customer, from scripts   | `user`    | `ticketing-e2e` (confidential, password login, for tests) |
+| `demo-user`           | the same customer, from scripts   | `user`    | `ticketing-e2e` (confidential, password login, dev and tests only: delete it in any shared environment) |
 | `ticketing-client-id` | a machine, e.g. a back-office job | `admin`   | itself (client credentials + secret)                      |
 | `order-service`       | the order service                 | `service` | itself (client credentials + secret, audience `inventory-service`) |
 
@@ -414,7 +418,7 @@ Example (shortened):
 | 403    | –                                                          | valid JWT without the required role (gateway)                        |
 | 404    | `CUSTOMER_NOT_FOUND`, `EVENT_NOT_FOUND`, `VENUE_NOT_FOUND`, `BOOKING_NOT_FOUND` | customer, event, venue or (your) booking not found |
 | 409    | `NOT_ENOUGH_TICKETS`, `CAPACITY_CONFLICT`                  | not enough tickets, or venue capacity smaller than one of its events |
-| 429    | `RATE_LIMITED`                                             | more than 5 booking requests in a minute (gateway); wait `Retry-After` seconds |
+| 429    | `RATE_LIMITED`                                             | over a gateway limit (5 bookings or 60 booking reads per user, 60 catalogue requests per IP, each per minute); wait `Retry-After` seconds |
 | 503    | `INVENTORY_UNAVAILABLE`                                    | inventory service not reachable                                      |
 | 503    | –                                                          | booking service down (circuit breaker fallback in the gateway)       |
 
@@ -459,20 +463,30 @@ are kept until you clear them.
 
 ### Distributed tracing
 
-One booking is one trace across all services.
+A booking shows up as three traces, because the outboxes cut the chain on purpose: the request is
+answered once the booking is saved, and the Kafka messages are sent later by a background relay.
 
-To see it yourself:
+| Trace                          | What it covers                                                      |
+|--------------------------------|---------------------------------------------------------------------|
+| `POST /api/v1/booking`         | gateway → booking → inventory (the pre-check) → saving the booking and its outbox row |
+| booking-events                 | booking's relay → order-service → inventory (the reservation) → order's outbox |
+| booking-results                | order's relay → booking-service moving the booking to its final status |
+
+All three carry the booking id in their logs. To see them:
 
 1. Create a booking (see [API](#api))
 2. Open Grafana → **Explore** → **Tempo** → **Search**
-3. Service Name `bookingservice` → **Run query** → open the newest trace
+3. Service Name `bookingservice` (or `orderservice`) → **Run query** → open the newest traces
+
+Every request is traced by default; set `TRACING_SAMPLING_PROBABILITY` (see
+[Configuration](#configuration-do-this-first)) to trace a share.
 
 How the trace ID travels between services:
 
 | Hop                                       | How                                                                  |
 |-------------------------------------------|----------------------------------------------------------------------|
 | HTTP (booking → inventory, order → inventory) | `RestClient` from Spring's `RestClient.Builder` adds the `traceparent` header |
-| Kafka (booking → order)                   | `observation-enabled` on the Kafka template and listener adds the header to the message |
+| Kafka (relay → order, relay → booking)    | `observation-enabled` on the Kafka template and listener adds the header to the message, so each relay's trace continues in the consumer |
 
 ## Tests
 
@@ -546,11 +560,15 @@ Windows (PowerShell):
   nothing, at the cost of one extra lookup per message.
 - **Outbox rows grow until the clean-up:** published rows stay for 7 days (handy for debugging),
   then an hourly job deletes them. Under heavy load the tables would need a shorter window.
-- **Tracing samples 100% of requests:** fine for local development. In production you would
-    sample a smaller share to keep the trace storage cost down.
+- **No cancellations:** a confirmed booking can't be cancelled or refunded, so its tickets never
+  return to the event. A cancellation would be one more message through the same outbox path.
+- **Three traces per booking:** the outbox relays start their own traces, so a booking isn't one
+  trace end to end. Storing the `traceparent` on the outbox row would join them.
+- **Tracing samples 100% of requests by default:** fine for local development. In production set
+  `TRACING_SAMPLING_PROBABILITY` to a smaller share to keep the trace storage cost down.
 - **A password-login client for tests:** `ticketing-e2e` accepts username and password so the
-  scripts can log in as `demo-user`. It is confidential (it needs its secret), but in production
-  you would not import it at all.
+  scripts can log in as `demo-user`. It is confidential (it needs its secret), but in any shared
+  environment you would delete it from the realm.
 
 - **Booking reads the catalogue anonymously:** booking-service checks events through the public
   catalogue, without a token of its own. It only reads public data, so it needs no client.
@@ -582,3 +600,7 @@ Windows (PowerShell):
 - [x] Database per service: own schema, user and Flyway history per service, MySQL 8.4, an event catalogue with real venues
 - [x] Service-to-service auth: order-service uses its own client-credentials token, inventory checks tokens itself, PKCE-only web client, public catalogue with a per-IP limit
 - [x] Reliable bookings: transactional outbox in booking and order, idempotent reservations keyed by booking id, booking status (`PENDING` → `CONFIRMED`/`REJECTED`) and a list of my bookings, dead-letter topic
+- [x] Configuration and docs: configurable trace sampling, README rewritten for the new booking flow
+- [ ] A website for the catalogue and bookings (Next.js)
+- [ ] Booking cancellations
+- [ ] Kafka in KRaft mode (no ZooKeeper) and without the unused schema registry
