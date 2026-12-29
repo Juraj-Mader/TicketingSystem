@@ -2,12 +2,12 @@ const en = {
   meta: {
     title: "Under the hood",
     description:
-      "How Perfora's Java backend books a seat exactly once: an API gateway, three Spring Boot services, Kafka with transactional outboxes, Keycloak and MySQL.",
+      "How Perfora's Java backend handles a booking, with Spring Boot, Kafka, Keycloak and MySQL.",
   },
   intro: {
     kicker: "Under the hood",
-    title: "Four services behind one button.",
-    lead: "Perfora's backend is a Java system I built to practise service-to-service communication, a secured gateway and reliable messaging. This page shows how a booking travels through it and what happens when parts of it fail.",
+    title: "How the backend works.",
+    lead: "I built the backend in Java to learn how microservices talk to each other. Here you can see what happens to a booking, and what happens when something breaks.",
     github: "Source code on GitHub",
     stats: [
       { value: "4", label: "Spring Boot services" },
@@ -15,12 +15,12 @@ const en = {
       { value: "3", label: "database schemas" },
       { value: "137", label: "automated tests" },
     ],
-    demoNote: "This website runs on sample data in your browser that follows the same rules. The live switch to the gateway is prepared.",
+    demoNote: "This website isn't connected to the backend yet. It runs on sample data in your browser, with the same rules.",
   },
   architecture: {
     kicker: "Architecture",
-    title: "One door in, everything else private.",
-    lead: "Only the gateway is reachable from outside. The services talk over Docker's internal network: REST for questions that need an answer now, Kafka for work that may take a moment.",
+    title: "One way in.",
+    lead: "Only the gateway is reachable from outside. The services talk to each other over REST when they need an answer right away, and over Kafka when it can wait.",
     swipe: "Swipe to see the whole diagram.",
     legendPath: "The booking path",
     legendOther: "Other calls",
@@ -64,7 +64,7 @@ const en = {
   },
   security: {
     kicker: "Security",
-    title: "Checked at the door, and again inside.",
+    title: "How it is secured.",
     items: [
       { title: "Tokens checked twice", text: "Keycloak JWTs are verified at the gateway and again in booking and inventory: signature, issuer and audience." },
       { title: "Roles and default deny", text: "Each route names the role it needs; anything not listed is refused." },
@@ -77,8 +77,8 @@ const en = {
   },
   api: {
     kicker: "API & errors",
-    title: "Small API, stable error codes.",
-    lead: "Every error is a ProblemDetail with a code that clients can rely on even if the message changes. This website maps each code to a friendly message.",
+    title: "Endpoints and errors.",
+    lead: "Every error has a code, and the website uses it to pick the message you see.",
     endpointsTitle: "Endpoints (all through the gateway)",
     columns: { method: "Method", path: "Endpoint", what: "What it does", role: "Who" },
     endpoints: [
@@ -107,7 +107,7 @@ const en = {
   },
   tradeoffs: {
     kicker: "Trade-offs",
-    title: "What I chose not to build (yet).",
+    title: "What could be better.",
     items: [
       { title: "A short PENDING window", text: "A booking is accepted before its seats are reserved, so clients poll for the result. Usually well under a second." },
       { title: "One MySQL server", text: "Each service has its own schema and user, but they share one server. Production would split them." },
@@ -118,8 +118,8 @@ const en = {
     ],
   },
   cta: {
-    title: "Read the code.",
-    text: "The repository has the services, the Docker Compose setup, the tests and a README that goes into every detail above.",
+    title: "Want to see the code?",
+    text: "It's all on GitHub, with a short guide to running it yourself.",
     button: "Open on GitHub",
     events: "Try a booking",
   },

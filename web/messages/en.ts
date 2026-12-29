@@ -90,8 +90,8 @@ const en = {
   },
   eventsPage: {
     kicker: "Events",
-    title: "Every date on sale.",
-    lead: "Concerts, sport, theatre and festivals across Slovakia and Czechia. Filter by what, where and when.",
+    title: "All events.",
+    lead: "Concerts, sport, theatre and festivals across Slovakia and Czechia. Filter by category, city or date.",
     category: "Category",
     allCategories: "All",
     city: "City",
@@ -126,10 +126,10 @@ const en = {
     signOut: "Sign out",
     signIn: {
       title: "Sign in to book",
-      text: "Bookings are kept under a customer account. This demo has one shared demo customer, so there is nothing to type.",
+      text: "This demo has one shared customer, so there is nothing to type.",
       button: "Enter the demo",
       cancel: "Cancel",
-      note: "No password, no personal data. In the real system this is a Keycloak sign-in.",
+      note: "No password and no personal data.",
     },
     pending: "Booking received. Taking your seats…",
     confirmed: "Confirmed. Your tickets are in My tickets.",
@@ -155,10 +155,10 @@ const en = {
   },
   myTickets: {
     kicker: "My tickets",
-    title: "Your bookings, newest first.",
-    lead: "Every booking you made on this demo, with the status the backend gave it. Pending bookings update on their own.",
+    title: "Your bookings.",
+    lead: "Everything you booked in this demo, newest first.",
     signInTitle: "Sign in to see your tickets",
-    signInText: "Bookings belong to a customer account. The demo has one shared customer, so signing in takes one click.",
+    signInText: "The demo has one shared customer, so signing in takes one click.",
     signInButton: "Sign in as demo customer",
     emptyTitle: "No bookings yet",
     emptyText: "Pick an event and book a seat. It will show up here within a second.",
@@ -206,7 +206,7 @@ const en = {
   },
   footer: {
     summary:
-      "A ticket shop that counts every seat exactly once. Built as a portfolio project on top of a Java microservice system.",
+      "A demo ticket shop. My portfolio project, with a backend in Java.",
     contact: "Contact",
     contactForm: "Write to us",
     explore: "Explore",
