@@ -355,8 +355,8 @@ export function Header() {
       )}
 
       <div
-        className={`border-b transition-[background-color,border-color,backdrop-filter] duration-300 ${
-          showBar ? "border-line bg-surface/88 backdrop-blur-md" : "border-transparent bg-transparent"
+        className={`border-b transition-[background-color,border-color] duration-300 ${
+          showBar ? "border-line bg-surface/97" : "border-transparent bg-transparent"
         }`}
       >
         <div className="site-gutter flex h-16 items-center gap-3">
@@ -454,7 +454,7 @@ export function Header() {
               tabIndex={-1}
               aria-hidden
               onClick={closeMenu}
-              className="fixed inset-0 top-[var(--header-offset)] -z-10 bg-ink/30 backdrop-blur-[2px] lg:hidden"
+              className="fixed inset-0 top-[var(--header-offset)] -z-10 bg-ink/30 lg:hidden"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}

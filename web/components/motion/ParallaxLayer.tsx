@@ -1,7 +1,4 @@
-"use client";
-
-import { useRef, type ReactNode } from "react";
-import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
+import type { CSSProperties, ReactNode } from "react";
 
 interface ParallaxLayerProps {
   children: ReactNode;
@@ -13,26 +10,19 @@ interface ParallaxLayerProps {
   rotateX?: [number, number];
 }
 
-// Moves and tilts decoration with the scroll position (both directions). Reduced motion: still.
-export function ParallaxLayer({ children, className, drift = 80, rotate = [0, 0], rotateX = [0, 0] }: ParallaxLayerProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
-  const smooth = useSpring(scrollYProgress, { stiffness: 90, damping: 24, mass: 0.5 });
-  const y = useTransform(smooth, [0, 1], [drift / 2, -drift / 2]);
-  const r = useTransform(smooth, [0, 1], rotate);
-  const rx = useTransform(smooth, [0, 1], rotateX);
-
-  if (reduce) {
-    return (
-      <div ref={ref} className={className}>
-        {children}
-      </div>
-    );
-  }
+// Moves and tilts decoration with the scroll position. It is a CSS scroll-driven animation (.parallax in
+// globals.css), so no JavaScript runs while scrolling. Older browsers and reduced motion: still.
+export function ParallaxLayer({ children, className = "", drift = 80, rotate = [0, 0], rotateX = [0, 0] }: ParallaxLayerProps) {
+  const style = {
+    "--drift": `${drift / 2}px`,
+    "--r-from": `${rotate[0]}deg`,
+    "--r-to": `${rotate[1]}deg`,
+    "--rx-from": `${rotateX[0]}deg`,
+    "--rx-to": `${rotateX[1]}deg`,
+  } as CSSProperties;
   return (
-    <motion.div ref={ref} className={className} style={{ y, rotate: r, rotateX: rx, transformPerspective: 900 }}>
+    <div className={`parallax ${className}`} style={style}>
       {children}
-    </motion.div>
+    </div>
   );
 }
