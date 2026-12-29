@@ -19,6 +19,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.ConfluentKafkaContainer;
@@ -32,12 +34,18 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mockingDetails;
 
 // The outbox relay publishes to a real Kafka, and results from order-service finish PENDING bookings
-@SpringBootTest(properties = "outbox.relay.enabled=false")   // the tests call the relay themselves
+// The relay is called by the tests themselves; retry pauses are short so an outage test runs quickly
+@SpringBootTest(properties = {"outbox.relay.enabled=false",
+        "booking.results.retry.first-pause=10ms", "booking.results.retry.longest-pause=50ms"})
 @Testcontainers
 class BookingMessagingIntegrationTest {
 
@@ -55,7 +63,7 @@ class BookingMessagingIntegrationTest {
     @Autowired
     private OutboxEventRepository outboxEventRepository;
 
-    @Autowired
+    @MockitoSpyBean
     private BookingRepository bookingRepository;
 
     @Autowired
@@ -135,6 +143,29 @@ class BookingMessagingIntegrationTest {
         assertThat(stored.getStatus()).isEqualTo(BookingStatus.REJECTED);
         assertThat(stored.getReason()).isEqualTo(RejectReason.SOLD_OUT);
         assertThat(stored.getUpdatedAt()).isAfter(stored.getCreatedAt());
+    }
+
+    // The booking database is unreachable for a while (12 failed attempts, more than Spring Kafka's default
+    // of 10 quick ones): the result must wait and be applied once the database is back, not be skipped
+    @Test
+    void resultDuringDatabaseOutage_isRetriedUntilApplied() {
+        Booking booking = bookingRepository.save(pendingBooking());
+        AtomicInteger failures = new AtomicInteger();
+        doAnswer(call -> {
+            if (failures.incrementAndGet() <= 12) {
+                throw new CannotCreateTransactionException("Could not open JPA EntityManager for transaction");
+            }
+            // A Spring Data repository is an interface: Spring's spy passes calls on to the real one
+            return mockingDetails(bookingRepository).getMockCreationSettings().getDefaultAnswer().answer(call);
+        }).when(bookingRepository).finishPending(any(), any(), any(), any());
+
+        kafkaTemplate.send("booking-results", booking.getId(),
+                "{\"bookingId\":\"" + booking.getId() + "\",\"status\":\"CONFIRMED\",\"reason\":null}");
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
+                assertThat(bookingRepository.findById(booking.getId()).orElseThrow().getStatus())
+                        .isEqualTo(BookingStatus.CONFIRMED));
+        assertThat(failures.get()).isGreaterThan(12);
     }
 
     // Only PENDING changes: a repeated or late result can't flip a final booking
