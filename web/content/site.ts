@@ -7,9 +7,6 @@ export const site = {
     // The real person behind the fictional shop, named on the legal pages
     author: "github.com/Juraj-Mader",
   },
-  helpDesk: {
-    hours: { en: "Mon–Fri, 9:00–17:00 CET", sk: "Po–Pi, 9:00–17:00 SEČ", cs: "Po–Pá, 9:00–17:00 SEČ" },
-  },
   social: {
     github: "https://github.com/Juraj-Mader/TicketingSystem",
   },

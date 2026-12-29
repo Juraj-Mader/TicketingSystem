@@ -74,7 +74,7 @@ export default async function HomePage() {
 
       <Reviews c={c.reviews} />
       <Faq c={c.faq} />
-      <HelpDesk locale={locale} c={c.help} />
+      <HelpDesk c={c.help} />
     </>
   );
 }
