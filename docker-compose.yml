@@ -11,7 +11,7 @@ services:
   # docker/mysql/init/01-schemas.sh creates them the first time MySQL starts with an empty volume;
   # each service then creates its own tables with Flyway.
   mysql:
-    image: mysql:8.4.13
+    image: mysql:26.10.0.1
     container_name: mysql
     restart: always
     environment:
@@ -95,7 +95,7 @@ services:
   # Separate database for Keycloak (users, clients, realm settings)
   keycloak-db:
     container_name: keycloak-mysql
-    image: mysql:8.4.13
+    image: mysql:26.10.0.1
     restart: unless-stopped
     volumes:
       - ./volume-data/mysql_keycloak_data:/var/lib/mysql
