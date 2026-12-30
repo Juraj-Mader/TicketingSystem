@@ -76,6 +76,16 @@ describe("POST /api/contact", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  // Nobody could check the visitor, so nothing is sent; 503 because trying the check again wouldn't help
+  it("refuses with 503 when the captcha can't be checked", async () => {
+    const { handle, send, verifyCaptcha } = setup();
+    verifyCaptcha.mockRejectedValueOnce(new Error("secret is missing"));
+    const response = await handle(request(valid));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ code: "CAPTCHA_UNAVAILABLE" });
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("refuses a body that isn't JSON or is too large", async () => {
     const { handle } = setup();
     expect((await handle(request("{oops"))).status).toBe(400);

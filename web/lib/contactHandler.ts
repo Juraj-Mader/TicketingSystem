@@ -32,6 +32,7 @@ export function createRateLimiter({ max, windowMs, now = Date.now }: { max: numb
 }
 
 export interface ContactDeps {
+  // Throws when the visitor can't be checked at all
   verifyCaptcha(token: string, ip: string): Promise<boolean>;
   send(message: ContactData): Promise<{ simulated: boolean }>;
   limiter: RateLimiter;
@@ -74,9 +75,16 @@ export function createContactHandler(deps: ContactDeps) {
     }
 
     const data = parsed.data;
-    if (!data.turnstileToken || !(await deps.verifyCaptcha(data.turnstileToken, ip))) {
-      return json({ code: "CAPTCHA_FAILED" }, 400);
+    if (!data.turnstileToken) return json({ code: "CAPTCHA_FAILED" }, 400);
+    let human: boolean;
+    try {
+      human = await deps.verifyCaptcha(data.turnstileToken, ip);
+    } catch (error) {
+      // Not checked means not sent
+      console.error("[contact] message refused, captcha unavailable:", error instanceof Error ? error.message : "unknown error");
+      return json({ code: "CAPTCHA_UNAVAILABLE" }, 503);
     }
+    if (!human) return json({ code: "CAPTCHA_FAILED" }, 400);
 
     try {
       const result = await deps.send(data);

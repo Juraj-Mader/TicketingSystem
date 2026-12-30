@@ -13,8 +13,10 @@ type Field = keyof ContactData;
 type Status = "idle" | "sending" | "sent";
 type FormError = "captcha" | "rateLimited" | "generic" | null;
 
-// Cloudflare's always-passing test key when no real key is configured
-const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "1x00000000000000000000AA";
+// Without a real key, development uses Cloudflare's always-passing test key. Production shows no check
+// and can't send, because the server refuses unchecked messages.
+const SITE_KEY =
+  process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || (process.env.NODE_ENV === "production" ? "" : "1x00000000000000000000AA");
 
 const inputClass =
   "mt-1.5 block w-full rounded-[10px] border border-line bg-surface px-3.5 py-3 text-ink shadow-[inset_0_1px_2px_rgba(20,35,25,.04)] outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-muted/60 focus:border-forest focus:shadow-[0_0_0_4px_rgba(30,58,43,.12)] aria-[invalid=true]:border-stamp-ink";
@@ -70,7 +72,7 @@ export function ContactForm() {
       return;
     }
     if (!token) {
-      setFormError("captcha");
+      setFormError(SITE_KEY ? "captcha" : "generic");
       return;
     }
     setStatus("sending");
@@ -231,17 +233,19 @@ export function ContactForm() {
               )}
             </div>
             <div className="sm:col-span-2">
-              <Turnstile
-                ref={turnstile}
-                siteKey={SITE_KEY}
-                onSuccess={(value) => {
-                  setToken(value);
-                  setFormError((e) => (e === "captcha" ? null : e));
-                }}
-                onExpire={() => setToken("")}
-                onError={() => setToken("")}
-                options={{ language: locale, theme: "light", size: "flexible", appearance: "always" }}
-              />
+              {SITE_KEY && (
+                <Turnstile
+                  ref={turnstile}
+                  siteKey={SITE_KEY}
+                  onSuccess={(value) => {
+                    setToken(value);
+                    setFormError((e) => (e === "captcha" ? null : e));
+                  }}
+                  onExpire={() => setToken("")}
+                  onError={() => setToken("")}
+                  options={{ language: locale, theme: "light", size: "flexible", appearance: "always" }}
+                />
+              )}
             </div>
             <div className="flex flex-col gap-3 sm:col-span-2 sm:flex-row sm:items-center">
               <Button type="submit" arrow disabled={status === "sending"}>
