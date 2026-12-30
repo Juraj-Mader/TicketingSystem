@@ -10,7 +10,7 @@ RUN --mount=type=cache,target=/root/.m2 \
     mvn -B -q -pl ${MODULE} -am package -DskipTests
 
 # Stage 2: run the JAR
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 ARG MODULE
 # Normal user without admin rights, so a hacked app can't control the container
 RUN groupadd --system app && useradd --system --gid app app
