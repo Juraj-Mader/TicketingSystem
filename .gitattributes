@@ -1,3 +1,6 @@
 /mvnw text eol=lf
 *.cmd text eol=crlf
 *.sh text eol=lf
+# The website's texts, translations and event data aren't code, so GitHub shouldn't count them as TypeScript
+web/content/** linguist-documentation
+web/messages/** linguist-documentation

@@ -8,6 +8,8 @@ to learn how microservices talk to each other, and what happens to a booking whe
 
 **Website: [perfora-tau.vercel.app](https://perfora-tau.vercel.app)** (Slovak, Czech, English)
 
+[![The Perfora home page: "Tickets for your next night out." next to three tickets](docs/perfora.png)](https://perfora-tau.vercel.app)
+
 The site runs on sample data in the browser. It isn't connected to this backend yet.
 
 ## What I built and where I used AI
@@ -81,6 +83,8 @@ Test-Api GET http://localhost:8090/api/v1/booking $user
 MySQL and Keycloak read the passwords from `.env` only on their first start. If you change them later,
 run `docker compose down -v`, delete `volume-data/mysql_keycloak_data` and start again. This wipes the
 local data.
+
+Something not working? See the [runbook](docs/RUNBOOK.md).
 
 ## Tests
 
