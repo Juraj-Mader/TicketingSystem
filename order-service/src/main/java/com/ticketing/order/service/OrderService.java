@@ -30,6 +30,10 @@ public class OrderService {
     static final Pattern UUID = Pattern.compile(
             "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
 
+    // Same limit as BookingRequest in booking-service. Checked here again because a message can reach the
+    // topic without going through that service.
+    static final int MAX_TICKETS_PER_BOOKING = 10;
+
     private final InventoryServiceClient inventoryServiceClient;
     private final OrderRepository orderRepository;
     private final ProcessedBookingRepository processedBookingRepository;
@@ -102,6 +106,10 @@ public class OrderService {
         }
         if (booking.ticketCount() == null || booking.ticketCount() <= 0) {
             throw new InvalidBookingEventException("Booking " + booking.bookingId() + " has no valid ticketCount");
+        }
+        if (booking.ticketCount() > MAX_TICKETS_PER_BOOKING) {
+            throw new InvalidBookingEventException("Booking " + booking.bookingId() + " asks for "
+                    + booking.ticketCount() + " tickets, at most " + MAX_TICKETS_PER_BOOKING + " are allowed");
         }
         if (booking.totalPrice() == null || booking.totalPrice().signum() < 0) {
             throw new InvalidBookingEventException("Booking " + booking.bookingId() + " has no valid totalPrice");
