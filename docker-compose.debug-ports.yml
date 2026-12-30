@@ -3,10 +3,10 @@
 services:
   inventory-service:
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
   booking-service:
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
   order-service:
     ports:
-      - "8082:8082"
+      - "127.0.0.1:8082:8082"
