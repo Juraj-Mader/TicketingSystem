@@ -29,7 +29,7 @@ export function VenueMap({ venue }: { venue: Venue }) {
           loading="lazy"
           sandbox="allow-scripts allow-same-origin allow-popups"
           referrerPolicy="no-referrer"
-          className="aspect-[16/9] w-full rounded-[16px] border border-line bg-sage/30"
+          className="aspect-[16/9] w-full border border-line bg-sage/30"
         />
         <a href={openUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm font-medium text-forest hover:underline">
           {t.open}
@@ -39,7 +39,7 @@ export function VenueMap({ venue }: { venue: Venue }) {
   }
 
   return (
-    <div className="dot-matrix relative grid aspect-[16/9] w-full place-items-center overflow-clip rounded-[16px] border border-dashed border-line bg-paper p-5 text-center">
+    <div className="relative grid min-h-48 w-full place-items-center overflow-clip border border-dashed border-line bg-paper p-5 text-center">
       <div className="max-w-sm">
         <span className="mx-auto grid size-11 place-items-center rounded-full bg-sage text-forest">
           <MapPin aria-hidden className="size-5" />

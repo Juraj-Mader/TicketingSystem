@@ -4,10 +4,9 @@
 type Range = readonly [min: number, max: number];
 
 export const CONFIG = {
-  count: { desktop: 7, mobile: 3 }, // per screenful of page; mobile = below Tailwind's md
   width: 210, // px, before scaling
-  aspect: 2.05, // Ticket3D's width / height
-  scale: { desktop: [0.42, 0.75] as Range, mobile: [0.36, 0.55] as Range },
+  aspect: 2.05, // a ticket's width / height
+  scale: { desktop: [0.42, 0.75] as Range },
   delay: [0, 1.2] as Range, // s a ticket waits above the page before it falls again
   fall: [42, 96] as Range, // px/s when fully tilted
   levelFall: 0.8, // share of the fall speed left when level
@@ -25,17 +24,10 @@ export const CONFIG = {
   start: 25, // degrees off its resting angle a ticket may start
   flutter: [8, 30] as Range, // degrees a ticket tips toward and away from the viewer
   inertia: 0.3, // s a ticket takes to turn back at the side of the page
-  opacity: 0.15, // the same everywhere; higher makes the text in front of tickets harder to read
-  appear: 0.8, // s the tickets take to fade in when the page opens
   even: { strength: 0.6, most: 0.4, time: 1.5 }, // tickets speed up or slow down by up to `most`, over `time` s, to fill gaps
   spread: 8, // places tried for a new ticket; the one farthest from the others wins
   sidePull: 60, // px/s back toward the screen for a ticket hanging over its side
   step: 1 / 60, // s, the simulation's step
-  fps: 60, // drawings a second at most; screens with 120 Hz draw every second frame
-  update: 0.1, // s between checks of how evenly the tickets are spread
-  longest: 0.15, // s of movement made up at most after a late frame
-  reach: 0.5, // screens drawn above and below the visible part, ready for scrolling
-  density: 2, // canvas pixels per CSS pixel at most; more can't be seen on something this faint
 } as const;
 
 // How a ticket likes to fall. flat: long side horizontal; upright: long side vertical
@@ -77,7 +69,7 @@ export interface Ticket {
 
 export interface Env {
   width: number;
-  // The page's height down to the footer
+  // How far down they fall
   height: number;
   random: () => number;
   // The tickets on the page, so a new one starts away from them
@@ -239,7 +231,7 @@ export function step(t: Ticket, dt: number, env: Env, scales: Range = CONFIG.sca
     return "wrap";
   }
 
-  // Out of sight behind the footer: back to the top as a new ticket
+  // Out of sight at the bottom: back to the top as a new ticket
   if (t.y - halfHeight(t) > env.height) {
     Object.assign(t, spawn(env, scales));
     return "respawn";

@@ -3,7 +3,6 @@ import type { LegalContent } from "./en";
 const cs: LegalContent = {
   updated: "Naposledy aktualizováno {date}",
   fictionalNote: "Perfora je vymyšlená firma pro projekt do portfolia. Za tuto stránku odpovídá její autor.",
-  onThisPage: "Na této stránce",
   privacy: {
     title: "Ochrana osobních údajů",
     lead: "Jaké osobní údaje tato stránka zpracovává, proč a co po nás můžete žádat.",
@@ -11,7 +10,7 @@ const cs: LegalContent = {
       {
         heading: "Kdo je odpovědný",
         body: [
-          "Perfora není skutečná firma: vznikla pro projekt do portfolia. Za osobní údaje popsané v tomto dokumentu odpovídá autor projektu, {author}. Kvůli čemukoli v tomto dokumentu mu napište přes kontaktní formulář na úvodní stránce.",
+          "Perfora není skutečná firma: vznikla pro projekt do portfolia. Za osobní údaje popsané v tomto dokumentu odpovídá autor projektu, {author}. Kvůli čemukoli v tomto dokumentu mu napište přes kontaktní formulář na stránce Pomoc.",
         ],
       },
       {
@@ -34,8 +33,8 @@ const cs: LegalContent = {
       {
         heading: "Vaše práva",
         body: [
-          "Můžete žádat přístup k údajům, jejich opravu nebo výmaz, omezení zpracování, přenositelnost a můžete vznést námitku proti zpracování na základě oprávněného zájmu. Souhlas můžete kdykoli odvolat, u cookies přes Nastavení cookies v patičce.",
-          "Napište přes kontaktní formulář na úvodní stránce. Stížnost můžete podat také slovenskému Úradu na ochranu osobných údajov SR nebo českému Úřadu pro ochranu osobních údajů.",
+          "Můžete žádat přístup k údajům, jejich opravu nebo výmaz, omezení zpracování, přenositelnost a můžete vznést námitku proti zpracování na základě oprávněného zájmu. Souhlas můžete kdykoli odvolat, u cookies přes Nastavení cookies na konci každé stránky.",
+          "Napište přes kontaktní formulář na stránce Pomoc. Stížnost můžete podat také slovenskému Úradu na ochranu osobných údajov SR nebo českému Úřadu pro ochranu osobních údajů.",
         ],
       },
       {
@@ -58,7 +57,7 @@ const cs: LegalContent = {
       {
         heading: "Změna volby",
         body: [
-          "Nastavení cookies otevřete kdykoli, tady nebo v patičce. Cookies a úložiště této stránky můžete smazat i v nastavení prohlížeče; lišta se pak zeptá znovu.",
+          "Nastavení cookies otevřete kdykoli, tady nebo na konci každé stránky. Cookies a úložiště této stránky můžete smazat i v nastavení prohlížeče; lišta se pak zeptá znovu.",
         ],
       },
     ],
@@ -94,16 +93,15 @@ const cs: LegalContent = {
       },
       {
         heading: "Kontakt a právo",
-        body: ["Dotazy posílejte přes kontaktní formulář na úvodní stránce. Tyto podmínky se řídí slovenským právem."],
+        body: ["Dotazy posílejte přes kontaktní formulář na stránce Pomoc. Tyto podmínky se řídí slovenským právem."],
       },
     ],
   },
   notFound: {
-    title: "Tahle vstupenka nejde načíst.",
+    title: "Tahle vstupenka nejde načíst",
     text: "Stránka, kterou hledáte, neexistuje nebo je odkaz roztržený. Zkuste seznam akcí nebo se vraťte domů.",
     home: "Zpět domů",
     events: "Všechny akce",
-    code: "404 · NENALEZENO",
   },
 };
 

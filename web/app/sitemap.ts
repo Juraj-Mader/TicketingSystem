@@ -5,7 +5,7 @@ import { events } from "@/content/catalogue";
 import { site } from "@/content/site";
 
 // Every public page in every language, with its translations. My tickets is personal and left out.
-const paths = ["", "/events", "/under-the-hood", "/privacy", "/cookies", "/terms", ...events.map((e) => `/events/${e.eventId}`)];
+const paths = ["", "/events", "/venues", "/help", "/under-the-hood", "/privacy", "/cookies", "/terms", ...events.map((e) => `/events/${e.eventId}`)];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const absolute = (path: string) => `${site.url}${path}`;

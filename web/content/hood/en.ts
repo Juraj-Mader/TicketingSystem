@@ -1,12 +1,9 @@
 const en = {
   meta: {
-    title: "Under the hood",
     description:
       "How Perfora's Java backend handles a booking, with Spring Boot, Kafka, Keycloak and MySQL.",
   },
   intro: {
-    kicker: "Under the hood",
-    title: "How the backend works.",
     lead: "I built the backend in Java to learn how microservices talk to each other. Here you can see what happens to a booking, and what happens when something breaks.",
     github: "Source code on GitHub",
     stats: [
@@ -18,20 +15,8 @@ const en = {
     demoNote: "This website isn't connected to the backend yet. It runs on sample data in your browser, with the same rules.",
   },
   architecture: {
-    kicker: "Architecture",
-    title: "One way in.",
+    title: "One way in",
     lead: "Only the gateway is reachable from outside. The services talk to each other over REST when they need an answer right away, and over Kafka when it can wait.",
-    swipe: "Swipe to see the whole diagram.",
-    legendPath: "The booking path",
-    legendOther: "Other calls",
-    nodes: {
-      website: "Website",
-      keycloak: "Keycloak",
-      gateway: "API gateway",
-      booking: "booking-service",
-      inventory: "inventory-service",
-      order: "order-service",
-    },
     captions: [
       { title: "API gateway", text: "Checks every token, applies roles and rate limits, and is the only public port (8090)." },
       { title: "booking-service", text: "Saves bookings as PENDING with an outbox row, then waits for the result." },
@@ -40,8 +25,7 @@ const en = {
     ],
   },
   flow: {
-    kicker: "Booking flow",
-    title: "What happens after you click Book.",
+    title: "What happens after you click Book",
     steps: [
       "The website sends the booking to the API gateway.",
       "The gateway checks the token (signature, issuer, audience, role) and forwards it to the booking service.",
@@ -53,7 +37,6 @@ const en = {
       "The booking service marks the booking CONFIRMED or REJECTED (with a reason). The website sees it within about a second.",
     ],
     failuresTitle: "When something fails",
-    failureColumns: { what: "What fails", then: "What happens" },
     failures: [
       { what: "Kafka is down", then: "Bookings are still saved as PENDING; the outbox relay sends them once Kafka is back." },
       { what: "Inventory or the orders database is down", then: "The order service retries with a growing pause (1 s to 30 s) until it works; the booking stays PENDING." },
@@ -63,8 +46,7 @@ const en = {
     ],
   },
   security: {
-    kicker: "Security",
-    title: "How it is secured.",
+    title: "How it is secured",
     items: [
       { title: "Tokens checked twice", text: "Keycloak JWTs are verified at the gateway and again in booking and inventory: signature, issuer and audience." },
       { title: "Roles and default deny", text: "Each route names the role it needs; anything not listed is refused." },
@@ -76,11 +58,9 @@ const en = {
     ],
   },
   api: {
-    kicker: "API & errors",
-    title: "Endpoints and errors.",
+    title: "Endpoints and errors",
     lead: "Every error has a code, and the website uses it to pick the message you see.",
     endpointsTitle: "Endpoints (all through the gateway)",
-    columns: { method: "Method", path: "Endpoint", what: "What it does", role: "Who" },
     endpoints: [
       { method: "GET", path: "/api/v1/inventory/events", what: "List all events", role: "public" },
       { method: "GET", path: "/api/v1/inventory/event/{id}", what: "One event with seats left and price", role: "public" },
@@ -90,7 +70,6 @@ const en = {
       { method: "PUT", path: "/api/v1/inventory/event/{id}/capacity", what: "Set an event's total capacity", role: "admin" },
     ],
     errorsTitle: "Error codes",
-    errorColumns: { status: "Status", code: "Code", when: "When" },
     errors: [
       { status: "400", code: "VALIDATION_FAILED", when: "Missing event, or 0 or more than 10 tickets" },
       { status: "404", code: "EVENT_NOT_FOUND · BOOKING_NOT_FOUND", when: "No such event, or not your booking" },
@@ -100,14 +79,12 @@ const en = {
     ],
   },
   stack: {
-    kicker: "Tech stack",
     title: "Built with",
     backend: "Backend",
     web: "This website",
   },
   tradeoffs: {
-    kicker: "Trade-offs",
-    title: "What could be better.",
+    title: "What could be better",
     items: [
       { title: "A short PENDING window", text: "A booking is accepted before its seats are reserved, so clients poll for the result. Usually well under a second." },
       { title: "One MySQL server", text: "Each service has its own schema and user, but they share one server. Production would split them." },
@@ -116,12 +93,6 @@ const en = {
       { title: "Rate limits in memory", text: "Each gateway instance counts on its own. Several instances would need a shared store such as Redis." },
       { title: "Three traces per booking", text: "The outbox relays start new traces. Storing the trace id on the outbox row would join them." },
     ],
-  },
-  cta: {
-    title: "Want to see the code?",
-    text: "It's all on GitHub, with a short guide to running it yourself.",
-    button: "Open on GitHub",
-    events: "Try a booking",
   },
 };
 

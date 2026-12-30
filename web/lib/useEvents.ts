@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { getApi } from "./api/client";
 import type { EventInventory } from "./api/types";
-import { BOOKINGS_CHANGED } from "./useBookingCount";
+import { BOOKINGS_CHANGED } from "./useBookings";
 
 // Starts with the prerendered catalogue, then shows this visitor's live numbers (tickets left change as
 // they book in sample-data mode, or come from the gateway in live mode)

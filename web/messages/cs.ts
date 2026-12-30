@@ -1,46 +1,44 @@
 import type { Messages } from "./en";
 
 const cs: Messages = {
-  brand: {
-    name: "Perfora",
-    tagline: "Vstupenky na koncerty, sport a divadlo na Slovensku a v Česku.",
-  },
   demo: {
     strip: "Ukázkový projekt: neprodáváme skutečné vstupenky.",
-    dismiss: "Skrýt oznámení",
   },
   nav: {
-    label: "Hlavní navigace",
-    home: "Domů",
-    events: "Akce",
-    venues: "Místa",
-    underTheHood: "Pod kapotou",
-    help: "Pomoc",
-    myTickets: "Moje vstupenky",
-    openMenu: "Otevřít menu",
-    closeMenu: "Zavřít menu",
-    allEvents: "Všechny akce",
-    allEventsBlurb: "Každý termín, každé město",
     skipToContent: "Přeskočit na obsah",
   },
-  categories: {
-    CONCERT: { title: "Koncerty", blurb: "Stadiony, haly a noční kluby" },
-    SPORT: { title: "Sport", blurb: "Hokej, basketbal, derby" },
-    THEATRE: { title: "Divadlo", blurb: "Činohra, opera a tanec" },
-    FESTIVAL: { title: "Festivaly", blurb: "Víkendy venku, více pódií" },
+  // The theatre: the signs on its rooms, and what is painted on its walls
+  house: {
+    lead: "Vejděte do kterékoli místnosti. Šipkami na jevišti si prohlédnete další představení.",
+    label: "Místnosti",
+    whole: "Celý dům",
+    onStage: "Představení na jevišti",
+    previous: "Předchozí představení",
+    next: "Další představení",
+    noShow: "Tady se nehraje",
+    waiting: "Rozsvěcujeme dům…",
+    seats: "Jasně červená sedadla jsou volná. Každý sedící divák představuje asi {n} prodaných vstupenek.",
+    hooks: "Visí na vašich háčcích, nejnovější jako první.",
+    venues: "Vyberte představení a uvidíte ho na jevišti.",
+    rooms: {
+      hall: { title: "Na jevišti", text: "Vyberte představení a rezervujte" },
+      events: { title: "Všechny akce", text: "Počet představení: {shows}" },
+      mine: { title: "Moje vstupenky", text: "Co máte rezervované" },
+      venues: { title: "Místa", text: "Počet míst: {venues}, města: {cities}" },
+      help: { title: "Pomoc", text: "Otázky, odpovědi a kontakt" },
+      built: { title: "Jak to funguje", text: "Systém za tímto webem" },
+      foyer: { title: "Soukromí a podmínky", text: "Cookies a pravidla domu" },
+    },
+    painted: { yourTickets: "VAŠE VSTUPENKY", tickets: "VSTUPENKY" },
   },
-  hood: {
-    architecture: { title: "Architektura", blurb: "Brána, tři služby, Kafka" },
-    flow: { title: "Průběh rezervace", blurb: "Od kliknutí po potvrzené místo" },
-    security: { title: "Bezpečnost", blurb: "Tokeny, role, limity" },
-    api: { title: "API a chyby", blurb: "Endpointy a chybové kódy" },
+  categories: {
+    CONCERT: { title: "Koncerty" },
+    SPORT: { title: "Sport" },
+    THEATRE: { title: "Divadlo" },
+    FESTIVAL: { title: "Festivaly" },
   },
   language: {
     label: "Jazyk",
-  },
-  social: {
-    label: "Perfora na sociálních sítích",
-    github: "Zdrojový kód na GitHubu",
   },
   event: {
     seatsLeft: "Volná místa",
@@ -48,11 +46,9 @@ const cs: Messages = {
     soldOut: "Vyprodáno",
     lastTickets: "Poslední vstupenky",
     perTicket: "za vstupenku",
-    details: "Detail",
     venue: "Místo",
     date: "Datum",
     time: "Čas",
-    price: "Cena",
     capacity: "Kapacita",
   },
   contact: {
@@ -71,9 +67,9 @@ const cs: Messages = {
     privacyLink: "zásady ochrany osobních údajů",
     submit: "Odeslat zprávu",
     sending: "Odesílá se…",
-    successTitle: "Zpráva odeslána.",
+    successTitle: "Zpráva odeslána",
     successText: "Děkujeme za zprávu.",
-    simulatedTitle: "Ukázka: zpráva nebyla doručena.",
+    simulatedTitle: "Ukázka: zpráva nebyla doručena",
     simulatedText: "Tohle je ukázkový projekt, takže se nic neodeslalo a nikdo neodpoví. Kontroly i ochrana proti spamu ale proběhly doopravdy.",
     another: "Poslat další",
     errors: {
@@ -90,8 +86,6 @@ const cs: Messages = {
     },
   },
   eventsPage: {
-    kicker: "Akce",
-    title: "Všechny akce.",
     lead: "Koncerty, sport, divadlo a festivaly na Slovensku a v Česku. Filtrujte podle kategorie, města nebo data.",
     category: "Kategorie",
     allCategories: "Vše",
@@ -104,14 +98,14 @@ const cs: Messages = {
     none: "Těmto filtrům neodpovídá žádná akce.",
     filters: "Filtry",
   },
+  venuesPage: {
+    description: "Jedenáct skutečných míst v šesti městech na Slovensku a v Česku a ukázková představení v každém z nich.",
+  },
   eventPage: {
     breadcrumb: "Akce",
     about: "O akci",
     programme: "Program",
     venue: "Místo",
-    address: "Adresa",
-    eurNote: "Ceny jsou v eurech.",
-    back: "Všechny akce",
     doorsNote: "Časy jsou místní podle místa konání.",
   },
   booking: {
@@ -119,7 +113,6 @@ const cs: Messages = {
     tickets: "Vstupenky",
     fewer: "O vstupenku méně",
     more: "O vstupenku více",
-    total: "Celkem",
     book: "Rezervovat",
     soldOut: "Vyprodáno",
     maxNote: "Nejvýš 10 vstupenek na rezervaci, 5 rezervací za minutu.",
@@ -133,15 +126,11 @@ const cs: Messages = {
       note: "Bez hesla a bez osobních údajů.",
     },
     pending: "Rezervace přijata. Zabíráme vaše místa…",
-    confirmed: "Potvrzeno. Vstupenky najdete v Mých vstupenkách.",
     rejected: {
       SOLD_OUT: "Vyprodáno. Poslední místa si někdo vzal, zatímco byla vaše rezervace na cestě. Nic se neúčtovalo.",
       EVENT_NOT_FOUND: "Tato akce už není dostupná.",
       INVALID_REQUEST: "Rezervaci se nepodařilo zpracovat.",
     },
-    stamp: { PENDING: "ČEKÁ", CONFIRMED: "POTVRZENO", REJECTED: "VYPRODÁNO" },
-    viewTickets: "Moje vstupenky",
-    bookMore: "Rezervovat znovu",
     errors: {
       VALIDATION_FAILED: "Vyberte 1 až 10 vstupenek.",
       NOT_ENOUGH_TICKETS: "Tolik vstupenek už nezbývá. Zkuste méně.",
@@ -152,11 +141,9 @@ const cs: Messages = {
       UNAUTHORIZED: "Rezervace v živém režimu potřebuje skutečné přihlášení, které tento web zatím nemá.",
       generic: "Něco se pokazilo. Zkuste to znovu.",
     },
-    ticketLabels: { date: "DATUM", qty: "POČET", total: "CELKEM" },
   },
   myTickets: {
-    kicker: "Moje vstupenky",
-    title: "Vaše rezervace.",
+    confirmed: "Potvrzeno",
     lead: "Všechno, co jste si v této ukázce rezervovali, od nejnovějších.",
     signInTitle: "Přihlaste se a uvidíte své vstupenky",
     signInText: "Ukázka má jednoho společného zákazníka, takže stačí jedno kliknutí.",
@@ -166,10 +153,8 @@ const cs: Messages = {
     browse: "Procházet akce",
     bookedAt: "Rezervováno {date}",
     tickets: "{n} × vstupenka",
-    total: "Celkem",
     unknownEvent: "Akce č. {id}",
     loadMore: "Zobrazit starší rezervace",
-    count: "Rezervace: {n}",
     reset: "Obnovit ukázku",
     resetConfirm: "Smazat všechny ukázkové rezervace a obnovit počty míst?",
     resetYes: "Ano, obnovit",
@@ -187,7 +172,7 @@ const cs: Messages = {
     save: "Uložit výběr",
     close: "Zavřít",
     prefsTitle: "Nastavení cookies",
-    prefsText: "Vyberte, co smí tato stránka používat. Změnit to můžete kdykoli přes Nastavení cookies v patičce.",
+    prefsText: "Vyberte, co smí tato stránka používat. Změnit to můžete kdykoli přes Nastavení cookies na konci každé stránky.",
     always: "Vždy zapnuto",
     details: "Co se ukládá",
     categories: {
@@ -206,20 +191,11 @@ const cs: Messages = {
     },
   },
   footer: {
-    summary:
-      "Ukázkový prodej vstupenek. Můj portfoliový projekt s backendem v Javě.",
-    contact: "Kontakt",
-    contactForm: "Napište nám",
-    explore: "Prozkoumat",
-    categories: "Kategorie",
-    underTheHood: "Pod kapotou",
-    legal: "Právní informace",
     privacy: "Ochrana osobních údajů",
     cookies: "Zásady cookies",
     terms: "Podmínky použití",
     cookieSettings: "Nastavení cookies",
     sourceCode: "Zdrojový kód",
-    rights: "Všechna práva vyhrazena.",
   },
 };
 

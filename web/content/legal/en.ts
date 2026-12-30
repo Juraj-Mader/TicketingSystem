@@ -2,7 +2,6 @@
 const en = {
   updated: "Last updated {date}",
   fictionalNote: "Perfora is a fictional company invented for a portfolio project. The person responsible for this site is its author.",
-  onThisPage: "On this page",
   privacy: {
     title: "Privacy policy",
     lead: "What personal data this site handles, why, and what you can ask us to do with it.",
@@ -10,7 +9,7 @@ const en = {
       {
         heading: "Who is responsible",
         body: [
-          "Perfora is not a real company: it was invented for a portfolio project. The person responsible for the personal data described here is the project's author, {author}. You can reach them about anything in this policy through the contact form on the home page.",
+          "Perfora is not a real company: it was invented for a portfolio project. The person responsible for the personal data described here is the project's author, {author}. You can reach them about anything in this policy through the contact form on the Help page.",
         ],
       },
       {
@@ -33,8 +32,8 @@ const en = {
       {
         heading: "Your rights",
         body: [
-          "You can ask for access to your data, its correction or deletion, restriction of processing, data portability, and you can object to processing based on legitimate interest. Consent can be withdrawn at any time, for cookies through Cookie settings in the footer.",
-          "Write through the contact form on the home page. You can also complain to the Slovak Office for Personal Data Protection (Úrad na ochranu osobných údajov SR) or the authority in your own country.",
+          "You can ask for access to your data, its correction or deletion, restriction of processing, data portability, and you can object to processing based on legitimate interest. Consent can be withdrawn at any time, for cookies through Cookie settings at the end of every page.",
+          "Write through the contact form on the Help page. You can also complain to the Slovak Office for Personal Data Protection (Úrad na ochranu osobných údajov SR) or the authority in your own country.",
         ],
       },
       {
@@ -57,7 +56,7 @@ const en = {
       {
         heading: "Changing your choice",
         body: [
-          "Open Cookie settings at any time, here or in the footer. You can also delete this site's cookies and storage in your browser's settings; the banner then asks again.",
+          "Open Cookie settings at any time, here or at the end of any page. You can also delete this site's cookies and storage in your browser's settings; the banner then asks again.",
         ],
       },
     ],
@@ -95,16 +94,15 @@ const en = {
       },
       {
         heading: "Contact and law",
-        body: ["Questions go through the contact form on the home page. These terms are governed by Slovak law."],
+        body: ["Questions go through the contact form on the Help page. These terms are governed by Slovak law."],
       },
     ],
   },
   notFound: {
-    title: "This ticket doesn't scan.",
+    title: "This ticket doesn't scan",
     text: "The page you were looking for doesn't exist, or the link is torn. Try the events list or go back home.",
     home: "Back home",
     events: "See all events",
-    code: "404 · NOT FOUND",
   },
 };
 

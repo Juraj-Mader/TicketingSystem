@@ -1,45 +1,43 @@
-// Interface copy shared by many pages (header, footer, booking, consent). Long page copy lives in content/.
+// Interface copy shared by many pages (rooms, booking, consent). Long page copy lives in content/.
 const en = {
-  brand: {
-    name: "Perfora",
-    tagline: "Tickets for concerts, sport and theatre across Slovakia and Czechia.",
-  },
   demo: {
     strip: "Demo project: no real tickets are sold.",
-    dismiss: "Hide notice",
   },
   nav: {
-    label: "Main",
-    home: "Home",
-    events: "Events",
-    venues: "Venues",
-    underTheHood: "Under the hood",
-    help: "Help",
-    myTickets: "My tickets",
-    openMenu: "Open menu",
-    closeMenu: "Close menu",
-    allEvents: "All events",
-    allEventsBlurb: "Every date, every city",
     skipToContent: "Skip to content",
   },
-  categories: {
-    CONCERT: { title: "Concerts", blurb: "Stadiums, halls and late clubs" },
-    SPORT: { title: "Sport", blurb: "Hockey, basketball, derby nights" },
-    THEATRE: { title: "Theatre", blurb: "Drama, opera and dance" },
-    FESTIVAL: { title: "Festivals", blurb: "Weekends outdoors, several stages" },
+  // The theatre: the signs on its rooms, and what is painted on its walls
+  house: {
+    lead: "Walk into any room. Use the arrows on the stage to see the next show.",
+    label: "Rooms",
+    whole: "Whole house",
+    onStage: "Show on stage",
+    previous: "Previous show",
+    next: "Next show",
+    noShow: "No show here",
+    waiting: "Lighting the house…",
+    seats: "Bright red seats are free. Everyone you see sitting stands for about {n} sold tickets.",
+    hooks: "They're hanging on your hooks, newest first.",
+    venues: "Pick a show to see it on stage.",
+    rooms: {
+      hall: { title: "On stage", text: "Switch shows and book" },
+      events: { title: "All events", text: "{shows} shows and dates" },
+      mine: { title: "My tickets", text: "What you have booked" },
+      venues: { title: "Venues", text: "{venues} places in {cities} cities" },
+      help: { title: "Help", text: "Questions, answers and contact" },
+      built: { title: "How it's built", text: "The system behind the site" },
+      foyer: { title: "Privacy and terms", text: "Cookies and house rules" },
+    },
+    painted: { yourTickets: "YOUR TICKETS", tickets: "TICKETS" },
   },
-  hood: {
-    architecture: { title: "Architecture", blurb: "Gateway, three services, Kafka" },
-    flow: { title: "Booking flow", blurb: "From click to confirmed seat" },
-    security: { title: "Security", blurb: "Tokens, roles, rate limits" },
-    api: { title: "API & errors", blurb: "Endpoints and error codes" },
+  categories: {
+    CONCERT: { title: "Concerts" },
+    SPORT: { title: "Sport" },
+    THEATRE: { title: "Theatre" },
+    FESTIVAL: { title: "Festivals" },
   },
   language: {
     label: "Language",
-  },
-  social: {
-    label: "Perfora on social media",
-    github: "Source code on GitHub",
   },
   event: {
     seatsLeft: "Seats left",
@@ -47,11 +45,9 @@ const en = {
     soldOut: "Sold out",
     lastTickets: "Last tickets",
     perTicket: "per ticket",
-    details: "Details",
     venue: "Venue",
     date: "Date",
     time: "Time",
-    price: "Price",
     capacity: "Capacity",
   },
   contact: {
@@ -70,9 +66,9 @@ const en = {
     privacyLink: "privacy policy",
     submit: "Send message",
     sending: "Sending…",
-    successTitle: "Message sent.",
+    successTitle: "Message sent",
     successText: "Thanks for your message.",
-    simulatedTitle: "Demo: message not delivered.",
+    simulatedTitle: "Demo: message not delivered",
     simulatedText: "This is a portfolio demo, so nothing was sent and no one will reply. The checks and the spam protection did run for real.",
     another: "Send another",
     errors: {
@@ -89,8 +85,6 @@ const en = {
     },
   },
   eventsPage: {
-    kicker: "Events",
-    title: "All events.",
     lead: "Concerts, sport, theatre and festivals across Slovakia and Czechia. Filter by category, city or date.",
     category: "Category",
     allCategories: "All",
@@ -103,14 +97,14 @@ const en = {
     none: "No events match these filters.",
     filters: "Filters",
   },
+  venuesPage: {
+    description: "Eleven real venues in six cities across Slovakia and Czechia, with the demo shows on at each one.",
+  },
   eventPage: {
     breadcrumb: "Events",
     about: "About the event",
     programme: "Programme",
     venue: "Venue",
-    address: "Address",
-    eurNote: "Prices are in euros.",
-    back: "All events",
     doorsNote: "Times are local to the venue.",
   },
   booking: {
@@ -118,7 +112,6 @@ const en = {
     tickets: "Tickets",
     fewer: "One ticket fewer",
     more: "One ticket more",
-    total: "Total",
     book: "Book now",
     soldOut: "Sold out",
     maxNote: "Up to 10 tickets per booking, 5 bookings a minute.",
@@ -132,15 +125,11 @@ const en = {
       note: "No password and no personal data.",
     },
     pending: "Booking received. Taking your seats…",
-    confirmed: "Confirmed. Your tickets are in My tickets.",
     rejected: {
       SOLD_OUT: "Sold out. Someone took the last seats while your booking was on its way. Nothing was charged.",
       EVENT_NOT_FOUND: "This event is no longer available.",
       INVALID_REQUEST: "The booking could not be processed.",
     },
-    stamp: { PENDING: "PENDING", CONFIRMED: "CONFIRMED", REJECTED: "SOLD OUT" },
-    viewTickets: "View my tickets",
-    bookMore: "Book again",
     errors: {
       VALIDATION_FAILED: "Choose between 1 and 10 tickets.",
       NOT_ENOUGH_TICKETS: "Not enough tickets left for that many. Try fewer.",
@@ -151,11 +140,9 @@ const en = {
       UNAUTHORIZED: "Booking in live mode needs a real sign-in, which this site doesn't have yet.",
       generic: "Something went wrong. Please try again.",
     },
-    ticketLabels: { date: "DATE", qty: "QTY", total: "TOTAL" },
   },
   myTickets: {
-    kicker: "My tickets",
-    title: "Your bookings.",
+    confirmed: "Confirmed",
     lead: "Everything you booked in this demo, newest first.",
     signInTitle: "Sign in to see your tickets",
     signInText: "The demo has one shared customer, so signing in takes one click.",
@@ -165,10 +152,8 @@ const en = {
     browse: "Browse events",
     bookedAt: "Booked {date}",
     tickets: "{n} × ticket",
-    total: "Total",
     unknownEvent: "Event #{id}",
     loadMore: "Show older bookings",
-    count: "{n} bookings",
     reset: "Reset demo",
     resetConfirm: "Delete all demo bookings and restore the seat counts?",
     resetYes: "Yes, reset",
@@ -186,7 +171,7 @@ const en = {
     save: "Save selection",
     close: "Close",
     prefsTitle: "Cookie preferences",
-    prefsText: "Choose what this site may use. You can change it any time with Cookie settings in the footer.",
+    prefsText: "Choose what this site may use. You can change it any time with Cookie settings, at the end of every page.",
     always: "Always on",
     details: "What is stored",
     categories: {
@@ -205,20 +190,11 @@ const en = {
     },
   },
   footer: {
-    summary:
-      "A demo ticket shop. My portfolio project, with a backend in Java.",
-    contact: "Contact",
-    contactForm: "Write to us",
-    explore: "Explore",
-    categories: "Categories",
-    underTheHood: "Under the hood",
-    legal: "Legal",
     privacy: "Privacy policy",
     cookies: "Cookie policy",
     terms: "Terms of use",
     cookieSettings: "Cookie settings",
     sourceCode: "Source code",
-    rights: "All rights reserved.",
   },
 };
 

@@ -47,13 +47,6 @@ export const storage: Record<StorageCategory, StorageRow[]> = {
       duration: { en: "Until you close the tab", sk: "Kým nezatvoríte kartu", cs: "Dokud nezavřete kartu" },
     },
     {
-      name: "perfora_demo_strip_hidden",
-      provider: "Perfora",
-      kind: "sessionStorage",
-      purpose: { en: "Hides the demo notice after you close it.", sk: "Skryje upozornenie na ukážku, keď ho zavriete.", cs: "Skryje upozornění na ukázku, když ho zavřete." },
-      duration: { en: "Until you close the tab", sk: "Kým nezatvoríte kartu", cs: "Dokud nezavřete kartu" },
-    },
-    {
       name: "Cloudflare Turnstile",
       provider: "Cloudflare",
       kind: "service",
