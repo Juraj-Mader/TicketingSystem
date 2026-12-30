@@ -32,12 +32,11 @@ updates:
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
     ignore:
-      # The project is built for Java 21. The Maven image has its Java version in the tag, so even a small
-      # Maven update can bring a newer Java.
+      # The project is built for Java 21. The Maven image is ignored completely, because Dependabot also suggests
+      # the same Maven with a newer Java. Its 3.9 tag gets small Maven updates by itself.
       - dependency-name: eclipse-temurin
         update-types: [ version-update:semver-major ]
       - dependency-name: maven
-        update-types: [ version-update:semver-major, version-update:semver-minor ]
 
   - package-ecosystem: docker-compose
     directory: /
