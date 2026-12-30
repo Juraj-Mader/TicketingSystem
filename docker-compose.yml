@@ -46,7 +46,7 @@ services:
 
   # Message broker for the booking-events topic (booking -> order)
   kafka-broker:
-    image: confluentinc/cp-kafka:7.5.0
+    image: confluentinc/cp-kafka:8.4.1
     restart: unless-stopped
     container_name: kafka-broker
     ports:
