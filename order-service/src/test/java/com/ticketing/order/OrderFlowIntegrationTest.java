@@ -144,6 +144,20 @@ class OrderFlowIntegrationTest {
     }
 
     @Test
+    void moreThanTenTickets_goesToDltAndEmitsRejected_reservesNothing() {
+        String bookingId = newBookingId();
+        String tooMany = event(bookingId, 1L).replace("\"ticketCount\":2", "\"ticketCount\":11");
+
+        send(bookingId, tooMany);
+
+        assertThat(awaitResults(bookingId, 1).getFirst())
+                .contains("\"status\":\"REJECTED\"").contains("\"reason\":\"INVALID_REQUEST\"");
+        assertThat(awaitRecords("booking-events.DLT", bookingId, 1).getFirst()).isEqualTo(tooMany);
+        assertThat(inventory.calls(bookingId)).isZero();
+        assertThat(orderRepository.findByBookingId(bookingId)).isEmpty();
+    }
+
+    @Test
     void unreadableEvent_goesToDlt() {
         String key = "unreadable-" + UUID.randomUUID();
 

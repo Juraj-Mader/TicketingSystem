@@ -16,7 +16,15 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClientException;
+import org.springframework.http.HttpStatus;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.RequestDispatcher;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import com.ticketing.booking.config.SecurityConfig;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -118,6 +126,42 @@ class BookingControllerTest {
     void getBooking_withoutToken_returns401() throws Exception {
         mockMvc.perform(get(URL + "/" + BOOKING_ID)).andExpect(status().isUnauthorized());
         mockMvc.perform(get(URL)).andExpect(status().isUnauthorized());
+    }
+
+    // An unexpected failure is answered through /error, an internal forward. Blocking it would turn every
+    // 500 into a 401, which looks like a login problem
+    @Test
+    void unexpectedError_keepsItsStatus() throws Exception {
+        mockMvc.perform(get("/error").with(request -> {
+                    request.setDispatcherType(DispatcherType.ERROR);
+                    request.setAttribute(RequestDispatcher.ERROR_STATUS_CODE, 500);
+                    return request;
+                }))
+                .andExpect(status().isInternalServerError());
+    }
+
+    // Calling the error page directly is still blocked
+    @Test
+    void errorPage_isNotPublic() throws Exception {
+        mockMvc.perform(get("/error")).andExpect(status().isUnauthorized());
+    }
+
+    // However inventory fails, the customer gets the same clear answer
+    @ParameterizedTest
+    @MethodSource("inventoryFailures")
+    void createBooking_inventoryFails_returns503(RestClientException failure) throws Exception {
+        when(bookingService.createBooking(eq(KEYCLOAK_ID), any(BookingRequest.class))).thenThrow(failure);
+
+        mockMvc.perform(post(URL).with(demoUser()).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("INVENTORY_UNAVAILABLE"));
+    }
+
+    private static List<RestClientException> inventoryFailures() {
+        return List.of(new HttpServerErrorException(HttpStatus.INTERNAL_SERVER_ERROR),
+                new HttpServerErrorException(HttpStatus.BAD_GATEWAY),
+                new HttpClientErrorException(HttpStatus.UNAUTHORIZED),
+                new RestClientException("Unreadable answer"));
     }
 
     private static BookingResponse response(BookingStatus status) {

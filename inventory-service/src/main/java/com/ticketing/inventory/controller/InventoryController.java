@@ -1,5 +1,6 @@
 package com.ticketing.inventory.controller;
 
+import com.ticketing.inventory.request.CapacityRequest;
 import com.ticketing.inventory.request.ReservationRequest;
 import com.ticketing.inventory.response.EventInventoryResponse;
 import com.ticketing.inventory.response.ReservationResponse;
@@ -52,18 +53,20 @@ public class InventoryController {
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK).body(result.reservation());
     }
 
-    // Back office: takes tickets off an event without a booking (order-service uses reservations)
-    @PutMapping("/inventory/event/{eventId}/capacity/{capacity}")
+    // Back office: sets how many tickets the event has in all. Sold tickets stay sold, so the tickets left
+    // move by the same amount. Sending the same request again changes nothing.
+    @PutMapping(path = "/inventory/event/{eventId}/capacity", consumes = "application/json")
     public ResponseEntity<Void> updateEventCapacity(@PathVariable("eventId") Long eventId,
-                                                    @PathVariable("capacity") Long ticketsBooked) {
-        inventoryService.updateEventCapacity(eventId, ticketsBooked);
+                                                    @Valid @RequestBody CapacityRequest request) {
+        inventoryService.updateEventCapacity(eventId, request.totalCapacity());
         return ResponseEntity.ok().build();
     }
 
-    @PutMapping("/inventory/venue/{venueId}/capacity/{capacity}")
+    // Back office: sets how many seats the venue has in all
+    @PutMapping(path = "/inventory/venue/{venueId}/capacity", consumes = "application/json")
     public ResponseEntity<Void> updateVenueCapacity(@PathVariable("venueId") Long venueId,
-                                                    @PathVariable("capacity") Long venueCapacity) {
-        inventoryService.updateVenueCapacity(venueId, venueCapacity);
+                                                    @Valid @RequestBody CapacityRequest request) {
+        inventoryService.updateVenueCapacity(venueId, request.totalCapacity());
         return ResponseEntity.ok().build();
     }
 }

@@ -2,6 +2,7 @@ package com.ticketing.inventory.config;
 
 import com.ticketing.inventory.security.KeycloakRoleConverter;
 import com.ticketing.inventory.security.Role;
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -20,6 +21,9 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http
                 .authorizeHttpRequests(auth -> auth
+                        // The error page (an internal forward): the original request was already checked.
+                        // Without this, every unexpected 500 would reach the caller as a 401
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         // Docker health checks and API docs stay public
                         .requestMatchers("/actuator/health/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         // The catalogue is public: the website shows it without sign-in
@@ -27,8 +31,8 @@ public class SecurityConfig {
                         // Only order-service reserves tickets (the gateway never forwards this path)
                         .requestMatchers(HttpMethod.POST, "/api/v1/inventory/event/*/reservations").hasRole(Role.SERVICE.name())
                         // Capacity changes are back-office work
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/inventory/event/*/capacity/*").hasRole(Role.ADMIN.name())
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/inventory/venue/*/capacity/*").hasRole(Role.ADMIN.name())
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/inventory/event/*/capacity").hasRole(Role.ADMIN.name())
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/inventory/venue/*/capacity").hasRole(Role.ADMIN.name())
                         // Default deny: everything not allowed above is blocked
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))

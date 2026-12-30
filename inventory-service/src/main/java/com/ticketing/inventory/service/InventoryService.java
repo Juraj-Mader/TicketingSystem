@@ -4,7 +4,6 @@ import com.ticketing.inventory.entity.Event;
 import com.ticketing.inventory.entity.Venue;
 import com.ticketing.inventory.exception.CapacityConflictException;
 import com.ticketing.inventory.exception.ErrorCode;
-import com.ticketing.inventory.exception.NotEnoughTicketsException;
 import com.ticketing.inventory.exception.ResourceNotFoundException;
 import com.ticketing.inventory.repository.EventRepository;
 import com.ticketing.inventory.repository.VenueRepository;
@@ -72,30 +71,24 @@ public class InventoryService {
     }
 
     @Transactional
-    public void updateEventCapacity(final Long eventId, final Long ticketsBooked) {
-        if (ticketsBooked <= 0) {
-            throw new IllegalArgumentException("Tickets booked must be greater than 0");
+    public void updateEventCapacity(final Long eventId, final Long totalCapacity) {
+        final Long venueId = eventRepository.findVenueId(eventId)
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.EVENT_NOT_FOUND, "Event not found: " + eventId));
+        final Venue venue = venueForUpdate(venueId);
+        if (totalCapacity > venue.getTotalCapacity()) {
+            throw new CapacityConflictException("Event " + eventId + " can't have " + totalCapacity
+                    + " tickets: its venue has " + venue.getTotalCapacity() + " seats");
         }
-        if (!eventRepository.existsById(eventId)) {
-            throw new ResourceNotFoundException(ErrorCode.EVENT_NOT_FOUND, "Event not found: " + eventId);
+        if (eventRepository.setTotalCapacity(eventId, totalCapacity) == 0) {
+            throw new CapacityConflictException(
+                    "Event " + eventId + " has already sold more than " + totalCapacity + " tickets");
         }
-
-        int updatedRows = eventRepository.decreaseCapacity(eventId, ticketsBooked);
-        if (updatedRows == 0) {
-            throw new NotEnoughTicketsException(
-                    "Not enough tickets for event " + eventId + ": requested " + ticketsBooked);
-        }
-        log.info("Updated event capacity for event id: {} with tickets booked: {}", eventId, ticketsBooked);
+        log.info("Set total capacity of event {} to {}", eventId, totalCapacity);
     }
 
     @Transactional
     public void updateVenueCapacity(final Long venueId, final Long venueCapacity) {
-        if (venueCapacity <= 0) {
-            throw new IllegalArgumentException("Venue capacity must be greater than 0");
-        }
-
-        final Venue venue = venueRepository.findById(venueId)
-                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.VENUE_NOT_FOUND, "Venue not found: " + venueId));
+        final Venue venue = venueForUpdate(venueId);
 
         if (eventRepository.existsByVenue_IdAndTotalCapacityGreaterThan(venueId, venueCapacity)) {
             throw new CapacityConflictException(
@@ -106,5 +99,10 @@ public class InventoryService {
         venueRepository.save(venue);
 
         log.info("Updated capacity for venue id: {} to {}", venueId, venueCapacity);
+    }
+
+    private Venue venueForUpdate(final Long venueId) {
+        return venueRepository.findByIdForUpdate(venueId)
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.VENUE_NOT_FOUND, "Venue not found: " + venueId));
     }
 }

@@ -20,7 +20,7 @@ services:
       BOOKING_DB_PASSWORD: ${BOOKING_DB_PASSWORD:?set in .env}
       ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:?set in .env}
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
     volumes:
       - db-data:/var/lib/mysql
       - db-logs:/var/log/mysql
@@ -39,7 +39,7 @@ services:
     hostname: zookeeper
     container_name: zookeeper
     ports:
-      - "2181:2181"
+      - "127.0.0.1:2181:2181"
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
       ZOOKEEPER_TICK_TIME: 3000
@@ -50,8 +50,8 @@ services:
     restart: unless-stopped
     container_name: kafka-broker
     ports:
-      - "9092:9092"
-      - "29092:29092"
+      - "127.0.0.1:9092:9092"
+      - "127.0.0.1:29092:29092"
     depends_on:
       - zookeeper
     environment:
@@ -68,7 +68,7 @@ services:
     restart: unless-stopped
     image: ghcr.io/kafbat/kafka-ui:v1.5.1
     ports:
-      - "8084:8080"
+      - "127.0.0.1:8084:8080"
     depends_on:
       - kafka-broker
     environment:
@@ -86,7 +86,7 @@ services:
     depends_on:
       - kafka-broker
     ports:
-      - "8085:8081"
+      - "127.0.0.1:8085:8081"
     environment:
       SCHEMA_REGISTRY_HOST_NAME: kafka-schema-registry
       SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: 'kafka-broker:29092'
@@ -133,7 +133,7 @@ services:
       # One fixed public address, so every token says "iss": "http://localhost:8091/realms/..."
       KC_HOSTNAME: http://localhost:8091
     ports:
-      - "8091:8080"
+      - "127.0.0.1:8091:8080"
     volumes:
       - ./docker/keycloak/realms/:/opt/keycloak/data/import/
     depends_on:
@@ -147,9 +147,9 @@ services:
     container_name: lgtm
     restart: unless-stopped
     ports:
-      - "3000:3000"   # Grafana web UI
-      - "4317:4317"   # receives data over gRPC
-      - "4318:4318"   # receives data over HTTP
+      - "127.0.0.1:3000:3000"   # Grafana web UI
+      - "127.0.0.1:4317:4317"   # receives data over gRPC
+      - "127.0.0.1:4318:4318"   # receives data over HTTP
 
   # Application services
 
@@ -255,7 +255,7 @@ services:
     container_name: api-gateway
     restart: unless-stopped
     ports:
-      - "8090:8090"
+      - "127.0.0.1:8090:8090"
     environment:
       BOOKING_SERVICE_URL: http://booking-service:8081
       INVENTORY_SERVICE_URL: http://inventory-service:8080

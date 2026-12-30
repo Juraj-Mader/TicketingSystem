@@ -8,7 +8,23 @@ to learn how microservices talk to each other, and what happens to a booking whe
 
 **Website: [perfora-tau.vercel.app](https://perfora-tau.vercel.app)** (Slovak, Czech, English)
 
+[![The Perfora home page: "Tickets for your next night out." next to three tickets](docs/perfora.png)](https://perfora-tau.vercel.app)
+
 The site runs on sample data in the browser. It isn't connected to this backend yet.
+
+## What I built and where I used AI
+
+This is a learning project, and I wrote a big part of the backend myself. I started in July 2026 and built
+it up step by step: the four services, Kafka between them, the gateway, Keycloak login and roles, Docker,
+tracing and tests.
+
+At the end of December 2026 I started using Claude (an AI assistant) to take it further:
+
+- **Backend:** a separate database per service, logins between services, and bookings that survive an
+  outage (the outbox, retries and dead letters).
+- **Website:** built with Claude.
+
+Commits made with Claude's help are marked `Co-Authored-By: Claude`, so you can see which is which.
 
 ## How a booking works
 
@@ -39,12 +55,14 @@ Grafana. The website is Next.js and TypeScript.
 
 ## Running it
 
-You need Docker. The demo values in `.env.example` work as they are.
+You need Docker. The first command creates `.env` with random passwords, the second starts everything:
 
-```bash
-cp .env.example .env
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\create-env.ps1
 docker compose up -d --build
 ```
+
+Without PowerShell, copy `.env.example` to `.env` and fill in every empty value yourself.
 
 | What       | Where                                 |
 |------------|---------------------------------------|
@@ -65,6 +83,8 @@ Test-Api GET http://localhost:8090/api/v1/booking $user
 MySQL and Keycloak read the passwords from `.env` only on their first start. If you change them later,
 run `docker compose down -v`, delete `volume-data/mysql_keycloak_data` and start again. This wipes the
 local data.
+
+Something not working? See the [runbook](docs/RUNBOOK.md).
 
 ## Tests
 

@@ -158,6 +158,31 @@ class OrderServiceTest {
         verifyNoInteractions(inventoryServiceClient, orderRepository, outboxEventRepository);
     }
 
+    @Test
+    void tenTickets_areAllowed() {
+        when(processedBookingRepository.findById(BOOKING_ID)).thenReturn(Optional.empty());
+        when(inventoryServiceClient.reserve(1L, BOOKING_ID, 10L)).thenReturn(ReservationOutcome.RESERVED);
+
+        orderService.onBookingRequested(eventWithTickets(10));
+
+        verify(orderRepository).save(any());
+        assertResult("CONFIRMED", null);
+    }
+
+    // booking-service checks this too, but a message can reach the topic without going through it
+    @Test
+    void moreThanTenTickets_isInvalidAndReservesNothing() {
+        assertThatThrownBy(() -> orderService.onBookingRequested(eventWithTickets(11)))
+                .isInstanceOf(InvalidBookingEventException.class)
+                .hasMessageContaining("11 tickets").hasMessageContaining("at most 10");
+
+        verifyNoInteractions(inventoryServiceClient, orderRepository, outboxEventRepository);
+    }
+
+    private static String eventWithTickets(int tickets) {
+        return EVENT.replace("\"ticketCount\":2", "\"ticketCount\":" + tickets);
+    }
+
     private void assertResult(String status, String reason) {
         ArgumentCaptor<OutboxEvent> outbox = ArgumentCaptor.forClass(OutboxEvent.class);
         verify(outboxEventRepository).save(outbox.capture());

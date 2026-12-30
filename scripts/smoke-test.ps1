@@ -196,7 +196,7 @@ Test-Step "inventory checks tokens" {
     $anonymous = Invoke-Inventory POST $path $null $body
     $asUser = Invoke-Inventory POST $path $user $body
     $asService = Invoke-Inventory POST $path $service $body
-    $capacityAsService = Invoke-Inventory PUT "/api/v1/inventory/event/999999/capacity/1" $service
+    $capacityAsService = Invoke-Inventory PUT "/api/v1/inventory/event/999999/capacity" $service '{"totalCapacity":1}'
     Assert-Check "inventory checks tokens" ($anonymous -eq "401" -and $asUser -eq "403" -and $asService -eq "404" -and
         $capacityAsService -eq "403") ("reserve: anonymous $anonymous (expected 401), user $asUser (expected 403), " +
         "order-service $asService (expected 404); change capacity as order-service: $capacityAsService (expected 403)")
