@@ -39,12 +39,14 @@ Grafana. The website is Next.js and TypeScript.
 
 ## Running it
 
-You need Docker. The demo values in `.env.example` work as they are.
+You need Docker. The first command creates `.env` with random passwords, the second starts everything:
 
-```bash
-cp .env.example .env
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\create-env.ps1
 docker compose up -d --build
 ```
+
+Without PowerShell, copy `.env.example` to `.env` and fill in every empty value yourself.
 
 | What       | Where                                 |
 |------------|---------------------------------------|
