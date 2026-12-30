@@ -42,6 +42,30 @@ jobs:
         with:
           category: /language:${{ matrix.language }}
 
+  # Fails when a file contains invisible or reordering characters. They can hide code from a reviewer,
+  # or instructions for an AI coding assistant that reads the repository
+  hidden-text:
+    name: Hidden text
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Look for hidden characters
+        env:
+          LC_ALL: C.UTF-8
+        run: |
+          status=0
+          git grep -nIP '[\x{200B}\x{200E}\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{2066}-\x{2069}\x{E0000}-\x{E007F}]' || status=$?
+          # 1 = nothing found; 0 = found; anything else = the search itself failed
+          if [ "$status" -ne 1 ]; then
+            echo "::error::Hidden characters found, or the search failed (see above)"
+            exit 1
+          fi
+
   # Fails when a library we use has a known vulnerability
   dependencies:
     name: Dependencies

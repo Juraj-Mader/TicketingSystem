@@ -37,9 +37,21 @@ Everything is optional locally. See [`.env.example`](.env.example) for the full 
   them it refuses every message, because nobody checked for bots. Set them before building.
 - `RESEND_API_KEY` and `CONTACT_TO` deliver the contact form. Without them, messages aren't sent anywhere.
 
-The contact form's limit (5 messages per 15 minutes) is kept in memory, so a restart clears it.
+The contact form's limits (5 tries per visitor in 15 minutes, 30 messages from everyone in an hour) are
+kept in memory: a restart clears them, and each server instance counts on its own.
 
 On Vercel, set the root directory to `web`.
+
+## Security
+
+- **Contact form:** the message is sent only after Cloudflare's check for bots, and only from this site's own
+  page. Its size and number are limited, and invisible characters are removed, because they can hide
+  instructions for an AI assistant that reads the mailbox.
+- **Browser:** the headers in `lib/securityHeaders.ts` allow only the services the site uses. Inline scripts
+  stay allowed, because the pages are generated ahead of time and can't carry a one-time code.
+- **Packages:** [`.npmrc`](.npmrc) stops install scripts and versions younger than 7 days. CI checks the
+  packages' signatures and known vulnerabilities, and looks for hidden text in the repository.
+- **AI crawlers:** `app/robots.ts` asks the ones that collect training data to stay away. It is a request, not a block.
 
 ## Where things are
 

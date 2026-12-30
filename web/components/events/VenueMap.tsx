@@ -27,6 +27,7 @@ export function VenueMap({ venue }: { venue: Venue }) {
           title={fill(t.frameTitle, { venue: venue.name })}
           src={`https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat},${lng}`}
           loading="lazy"
+          sandbox="allow-scripts allow-same-origin allow-popups"
           referrerPolicy="no-referrer"
           className="aspect-[16/9] w-full rounded-[16px] border border-line bg-sage/30"
         />

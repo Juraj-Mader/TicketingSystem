@@ -20,7 +20,10 @@ export function contentSecurityPolicy({ isDev, apiBaseUrl }: Options): string {
   const api = origin(apiBaseUrl);
   const directives = [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline' ${TURNSTILE} ${VERCEL_SCRIPTS}${isDev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'unsafe-inline' ${TURNSTILE}${isDev ? ` ${VERCEL_SCRIPTS} 'unsafe-eval'` : ""}`,
+    // No onclick="..." and the like: the usual way to run a script through injected HTML
+    "script-src-attr 'none'",
+    "worker-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self'",
@@ -41,7 +44,10 @@ export function securityHeaders(options: Options): { key: string; value: string 
     { key: "X-Frame-Options", value: "DENY" },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-    { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+    { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), midi=(), display-capture=(), browsing-topics=()" },
+    // Pages that open this one, or are opened by it, can't reach into it
+    { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+    { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
     ...(options.isDev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]),
   ];
 }

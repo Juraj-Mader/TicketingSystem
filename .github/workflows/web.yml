@@ -34,6 +34,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Every package must be the one its publisher uploaded to the registry
+      - name: Check the packages' signatures
+        run: npm audit signatures
+
       - name: Lint
         run: npm run lint
 
