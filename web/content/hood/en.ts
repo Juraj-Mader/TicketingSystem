@@ -87,7 +87,7 @@ const en = {
       { method: "POST", path: "/api/v1/booking", what: "Create a booking (202, PENDING)", role: "user" },
       { method: "GET", path: "/api/v1/booking/{id}", what: "One of my bookings with its status", role: "user" },
       { method: "GET", path: "/api/v1/booking?page&size", what: "My bookings, newest first", role: "user" },
-      { method: "PUT", path: "/api/v1/inventory/event/{id}/capacity/{n}", what: "Lower an event's capacity", role: "admin" },
+      { method: "PUT", path: "/api/v1/inventory/event/{id}/capacity", what: "Set an event's total capacity", role: "admin" },
     ],
     errorsTitle: "Error codes",
     errorColumns: { status: "Status", code: "Code", when: "When" },

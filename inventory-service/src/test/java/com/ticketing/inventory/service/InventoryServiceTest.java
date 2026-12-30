@@ -5,7 +5,6 @@ import com.ticketing.inventory.entity.EventCategory;
 import com.ticketing.inventory.entity.Venue;
 import com.ticketing.inventory.exception.CapacityConflictException;
 import com.ticketing.inventory.exception.ErrorCode;
-import com.ticketing.inventory.exception.NotEnoughTicketsException;
 import com.ticketing.inventory.exception.ResourceNotFoundException;
 import com.ticketing.inventory.repository.EventRepository;
 import com.ticketing.inventory.repository.VenueRepository;
@@ -98,40 +97,44 @@ class InventoryServiceTest {
     // updateEventCapacity
 
     @Test
-    void updateEventCapacity_enoughTickets_decreasesCapacity() {
-        when(eventRepository.existsById(1L)).thenReturn(true);
-        when(eventRepository.decreaseCapacity(1L, 2L)).thenReturn(1);
+    void updateEventCapacity_setsNewTotal() {
+        when(eventRepository.findVenueId(1L)).thenReturn(Optional.of(1L));
+        when(venueRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(venue()));
+        when(eventRepository.setTotalCapacity(1L, 22500L)).thenReturn(1);
 
-        inventoryService.updateEventCapacity(1L, 2L);
+        inventoryService.updateEventCapacity(1L, 22500L);
 
-        verify(eventRepository).decreaseCapacity(1L, 2L);
+        verify(eventRepository).setTotalCapacity(1L, 22500L);
     }
 
     @Test
-    void updateEventCapacity_notEnoughTickets_throwsConflict() {
-        when(eventRepository.existsById(1L)).thenReturn(true);
-        when(eventRepository.decreaseCapacity(1L, 999999L)).thenReturn(0);
+    void updateEventCapacity_belowSoldTickets_throwsConflict() {
+        when(eventRepository.findVenueId(1L)).thenReturn(Optional.of(1L));
+        when(venueRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(venue()));
+        when(eventRepository.setTotalCapacity(1L, 10L)).thenReturn(0);
 
-        assertThatThrownBy(() -> inventoryService.updateEventCapacity(1L, 999999L))
-                .isInstanceOf(NotEnoughTicketsException.class);
+        assertThatThrownBy(() -> inventoryService.updateEventCapacity(1L, 10L))
+                .isInstanceOf(CapacityConflictException.class).hasMessageContaining("already sold");
+    }
+
+    @Test
+    void updateEventCapacity_moreThanVenue_throwsConflict() {
+        when(eventRepository.findVenueId(1L)).thenReturn(Optional.of(1L));
+        when(venueRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(venue()));
+
+        assertThatThrownBy(() -> inventoryService.updateEventCapacity(1L, 22501L))
+                .isInstanceOf(CapacityConflictException.class).hasMessageContaining("22500 seats");
+
+        verify(eventRepository, never()).setTotalCapacity(anyLong(), anyLong());
     }
 
     @Test
     void updateEventCapacity_eventMissing_throwsNotFound() {
-        when(eventRepository.existsById(99L)).thenReturn(false);
+        when(eventRepository.findVenueId(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> inventoryService.updateEventCapacity(99L, 1L))
-                .isInstanceOf(ResourceNotFoundException.class);
-
-        verify(eventRepository, never()).decreaseCapacity(anyLong(), anyLong());
-    }
-
-    @Test
-    void updateEventCapacity_negativeTickets_throwsBadRequest() {
-        assertThatThrownBy(() -> inventoryService.updateEventCapacity(1L, -5L))
-                .isInstanceOf(IllegalArgumentException.class);
-
-        verify(eventRepository, never()).decreaseCapacity(anyLong(), anyLong());
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.EVENT_NOT_FOUND);
     }
 
     // updateVenueCapacity
@@ -139,7 +142,7 @@ class InventoryServiceTest {
     @Test
     void updateVenueCapacity_valid_savesNewCapacity() {
         Venue venue = venue();
-        when(venueRepository.findById(1L)).thenReturn(Optional.of(venue));
+        when(venueRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(venue));
         when(eventRepository.existsByVenue_IdAndTotalCapacityGreaterThan(1L, 30000L)).thenReturn(false);
 
         inventoryService.updateVenueCapacity(1L, 30000L);
@@ -151,7 +154,7 @@ class InventoryServiceTest {
     @Test
     void updateVenueCapacity_smallerThanEvent_throwsConflict() {
         Venue venue = venue();
-        when(venueRepository.findById(1L)).thenReturn(Optional.of(venue));
+        when(venueRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(venue));
         when(eventRepository.existsByVenue_IdAndTotalCapacityGreaterThan(1L, 100L)).thenReturn(true);
 
         assertThatThrownBy(() -> inventoryService.updateVenueCapacity(1L, 100L))
@@ -162,19 +165,11 @@ class InventoryServiceTest {
 
     @Test
     void updateVenueCapacity_venueMissing_throwsNotFound() {
-        when(venueRepository.findById(99L)).thenReturn(Optional.empty());
+        when(venueRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> inventoryService.updateVenueCapacity(99L, 30000L))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.VENUE_NOT_FOUND);
-    }
-
-    @Test
-    void updateVenueCapacity_zero_throwsBadRequest() {
-        assertThatThrownBy(() -> inventoryService.updateVenueCapacity(1L, 0L))
-                .isInstanceOf(IllegalArgumentException.class);
-
-        verify(venueRepository, never()).save(any());
     }
 
     private static Venue venue() {

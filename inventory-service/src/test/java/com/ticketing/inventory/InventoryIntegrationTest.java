@@ -3,10 +3,10 @@ package com.ticketing.inventory;
 import com.ticketing.inventory.entity.Event;
 import com.ticketing.inventory.entity.EventCategory;
 import com.ticketing.inventory.exception.CapacityConflictException;
-import com.ticketing.inventory.exception.NotEnoughTicketsException;
 import com.ticketing.inventory.repository.EventRepository;
 import com.ticketing.inventory.repository.VenueRepository;
 import com.ticketing.inventory.service.InventoryService;
+import com.ticketing.inventory.service.ReservationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,12 +19,12 @@ import org.testcontainers.mysql.MySQLContainer;
 import java.util.ArrayList;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -41,6 +41,9 @@ class InventoryIntegrationTest {
     private InventoryService inventoryService;
 
     @Autowired
+    private ReservationService reservationService;
+
+    @Autowired
     private EventRepository eventRepository;
 
     @Autowired
@@ -48,9 +51,7 @@ class InventoryIntegrationTest {
 
     @BeforeEach
     void resetData() {
-        Event event = eventRepository.findById(1L).orElseThrow();
-        event.setLeftCapacity(22000L);
-        eventRepository.save(event);
+        setLeftCapacity(22000L);
     }
 
     @Test
@@ -75,19 +76,35 @@ class InventoryIntegrationTest {
                 assertThat(event.getTotalCapacity()).isLessThanOrEqualTo(event.getVenue().getTotalCapacity()));
     }
 
+    // 100 tickets are sold: they stay sold, only the tickets left change
     @Test
-    void updateEventCapacity_enoughTickets_decreasesCapacityInDatabase() {
-        inventoryService.updateEventCapacity(1L, 2L);
+    void updateEventCapacity_keepsSoldTickets_andRepeatingItChangesNothing() {
+        setLeftCapacity(21900L);
 
-        assertThat(eventRepository.findById(1L).orElseThrow().getLeftCapacity()).isEqualTo(21998L);
+        inventoryService.updateEventCapacity(1L, 21000L);
+        assertCapacity(21000L, 20900L);
+        inventoryService.updateEventCapacity(1L, 21000L);
+        assertCapacity(21000L, 20900L);
+        inventoryService.updateEventCapacity(1L, 22500L);
+        assertCapacity(22500L, 22400L);
     }
 
     @Test
-    void updateEventCapacity_notEnoughTickets_leavesCapacityUnchanged() {
-        assertThatThrownBy(() -> inventoryService.updateEventCapacity(1L, 22001L))
-                .isInstanceOf(NotEnoughTicketsException.class);
+    void updateEventCapacity_canStopAtSoldTickets_butNotBelow() {
+        setLeftCapacity(21900L);
 
-        assertThat(eventRepository.findById(1L).orElseThrow().getLeftCapacity()).isEqualTo(22000L);
+        assertThatThrownBy(() -> inventoryService.updateEventCapacity(1L, 99L))
+                .isInstanceOf(CapacityConflictException.class);
+        assertCapacity(22000L, 21900L);
+        inventoryService.updateEventCapacity(1L, 100L);
+        assertCapacity(100L, 0L);
+    }
+
+    @Test
+    void updateEventCapacity_moreThanVenue_isRejected() {
+        assertThatThrownBy(() -> inventoryService.updateEventCapacity(1L, 22501L))
+                .isInstanceOf(CapacityConflictException.class);
+        assertCapacity(22000L, 22000L);
     }
 
     @Test
@@ -98,38 +115,46 @@ class InventoryIntegrationTest {
         assertThat(venueRepository.findById(1L).orElseThrow().getTotalCapacity()).isEqualTo(22500L);
     }
 
+    // Bookings made while the capacity changes back and forth: none is lost, none is counted twice
     @Test
-    void updateEventCapacity_concurrentBookings_neverOversells() throws Exception {
-        int bookings = 30;               // 30 x 1000 = 30 000 tickets requested
-        long ticketsPerBooking = 1000L;  // only 22 000 available, so max 22 can succeed
-
-        ExecutorService executor = Executors.newFixedThreadPool(bookings);
+    void updateEventCapacity_whileTicketsAreSold_losesNoBooking() throws Exception {
+        int bookings = 30;
+        ExecutorService executor = Executors.newFixedThreadPool(10);
         CountDownLatch startSignal = new CountDownLatch(1);
-        AtomicInteger succeeded = new AtomicInteger();
-        AtomicInteger rejected = new AtomicInteger();
         List<Future<?>> results = new ArrayList<>();
-
         for (int i = 0; i < bookings; i++) {
+            long total = i % 2 == 0 ? 21000L : 22500L;
             results.add(executor.submit(() -> {
-                startSignal.await();     // every thread waits here...
-                try {
-                    inventoryService.updateEventCapacity(1L, ticketsPerBooking);
-                    succeeded.incrementAndGet();
-                } catch (NotEnoughTicketsException e) {
-                    rejected.incrementAndGet();
-                }
+                startSignal.await();
+                return reservationService.reserve(1L, UUID.randomUUID().toString(), 2L);
+            }));
+            results.add(executor.submit(() -> {
+                startSignal.await();
+                inventoryService.updateEventCapacity(1L, total);
                 return null;
             }));
         }
 
-        startSignal.countDown();         // ...and they all start at the same moment
+        startSignal.countDown();
         for (Future<?> result : results) {
             result.get(30, TimeUnit.SECONDS);
         }
         executor.shutdown();
 
-        assertThat(succeeded.get()).isEqualTo(22);
-        assertThat(rejected.get()).isEqualTo(8);
-        assertThat(eventRepository.findById(1L).orElseThrow().getLeftCapacity()).isZero();
+        inventoryService.updateEventCapacity(1L, 22000L);
+        assertCapacity(22000L, 22000L - 2L * bookings);
+    }
+
+    private void setLeftCapacity(long left) {
+        Event event = eventRepository.findById(1L).orElseThrow();
+        event.setTotalCapacity(22000L);
+        event.setLeftCapacity(left);
+        eventRepository.save(event);
+    }
+
+    private void assertCapacity(long total, long left) {
+        Event event = eventRepository.findById(1L).orElseThrow();
+        assertThat(event.getTotalCapacity()).isEqualTo(total);
+        assertThat(event.getLeftCapacity()).isEqualTo(left);
     }
 }

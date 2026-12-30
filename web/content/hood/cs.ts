@@ -89,7 +89,7 @@ const cs: HoodContent = {
       { method: "POST", path: "/api/v1/booking", what: "Vytvořit rezervaci (202, PENDING)", role: "uživatel" },
       { method: "GET", path: "/api/v1/booking/{id}", what: "Jedna z mých rezervací se stavem", role: "uživatel" },
       { method: "GET", path: "/api/v1/booking?page&size", what: "Moje rezervace, nejnovější první", role: "uživatel" },
-      { method: "PUT", path: "/api/v1/inventory/event/{id}/capacity/{n}", what: "Snížit kapacitu akce", role: "admin" },
+      { method: "PUT", path: "/api/v1/inventory/event/{id}/capacity", what: "Nastavit celkovou kapacitu akce", role: "admin" },
     ],
     errorsTitle: "Chybové kódy",
     errorColumns: { status: "Stav", code: "Kód", when: "Kdy" },

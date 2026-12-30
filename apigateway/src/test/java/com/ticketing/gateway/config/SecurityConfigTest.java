@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SecurityConfigTest {
 
     private static final String EVENTS = "/api/v1/inventory/events";
-    private static final String VENUE_CAPACITY = "/api/v1/inventory/venue/1/capacity/22500";
+    private static final String VENUE_CAPACITY = "/api/v1/inventory/venue/1/capacity";
     private static final String BOOKING = "/api/v1/booking";
     private static final String RESERVATIONS = "/api/v1/inventory/event/1/reservations";
 

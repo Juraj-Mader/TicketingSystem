@@ -1,5 +1,6 @@
 package com.ticketing.booking.config;
 
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
@@ -14,6 +15,9 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http
                 .authorizeHttpRequests(auth -> auth
+                        // The error page (an internal forward): the original request was already checked.
+                        // Without this, every unexpected 500 would reach the caller as a 401
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         // Docker health checks and API docs stay public
                         .requestMatchers("/actuator/health/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .anyRequest().authenticated())

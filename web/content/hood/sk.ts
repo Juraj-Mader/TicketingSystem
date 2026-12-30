@@ -89,7 +89,7 @@ const sk: HoodContent = {
       { method: "POST", path: "/api/v1/booking", what: "Vytvoriť rezerváciu (202, PENDING)", role: "používateľ" },
       { method: "GET", path: "/api/v1/booking/{id}", what: "Jedna z mojich rezervácií so stavom", role: "používateľ" },
       { method: "GET", path: "/api/v1/booking?page&size", what: "Moje rezervácie, najnovšie prvé", role: "používateľ" },
-      { method: "PUT", path: "/api/v1/inventory/event/{id}/capacity/{n}", what: "Znížiť kapacitu podujatia", role: "admin" },
+      { method: "PUT", path: "/api/v1/inventory/event/{id}/capacity", what: "Nastaviť celkovú kapacitu podujatia", role: "admin" },
     ],
     errorsTitle: "Chybové kódy",
     errorColumns: { status: "Stav", code: "Kód", when: "Kedy" },

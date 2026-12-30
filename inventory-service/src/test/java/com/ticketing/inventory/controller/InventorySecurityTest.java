@@ -5,9 +5,12 @@ import com.ticketing.inventory.security.KeycloakRoleConverter;
 import com.ticketing.inventory.service.InventoryService;
 import com.ticketing.inventory.service.ReservationService;
 import com.ticketing.inventory.response.ReservationResponse;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.RequestDispatcher;
 import java.time.Instant;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -36,8 +39,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(SecurityConfig.class)
 class InventorySecurityTest {
 
-    private static final String EVENT_CAPACITY = "/api/v1/inventory/event/1/capacity/2";
-    private static final String VENUE_CAPACITY = "/api/v1/inventory/venue/1/capacity/22500";
+    private static final String EVENT_CAPACITY = "/api/v1/inventory/event/1/capacity";
+    private static final String VENUE_CAPACITY = "/api/v1/inventory/venue/1/capacity";
 
     @Autowired
     private MockMvc mockMvc;
@@ -61,8 +64,8 @@ class InventorySecurityTest {
 
     @Test
     void anonymous_cannotChangeCapacity() throws Exception {
-        mockMvc.perform(put(EVENT_CAPACITY)).andExpect(status().isUnauthorized());
-        mockMvc.perform(put(VENUE_CAPACITY)).andExpect(status().isUnauthorized());
+        mockMvc.perform(setCapacity(EVENT_CAPACITY)).andExpect(status().isUnauthorized());
+        mockMvc.perform(setCapacity(VENUE_CAPACITY)).andExpect(status().isUnauthorized());
     }
 
     // Only order-service (role "service") reserves tickets; the gateway never forwards this path
@@ -88,34 +91,73 @@ class InventorySecurityTest {
     // Capacity changes are back-office only now that order-service reserves instead
     @Test
     void service_cannotChangeCapacityAnymore() throws Exception {
-        mockMvc.perform(put(EVENT_CAPACITY).with(tokenWithRoles("service"))).andExpect(status().isForbidden());
+        mockMvc.perform(setCapacity(EVENT_CAPACITY).with(tokenWithRoles("service"))).andExpect(status().isForbidden());
     }
 
     @Test
     void admin_canChangeEventCapacity() throws Exception {
-        mockMvc.perform(put(EVENT_CAPACITY).with(tokenWithRoles("admin"))).andExpect(status().isOk());
+        mockMvc.perform(setCapacity(EVENT_CAPACITY).with(tokenWithRoles("admin"))).andExpect(status().isOk());
     }
 
     @Test
     void user_cannotChangeCapacity() throws Exception {
-        mockMvc.perform(put(EVENT_CAPACITY).with(tokenWithRoles("user"))).andExpect(status().isForbidden());
-        mockMvc.perform(put(VENUE_CAPACITY).with(tokenWithRoles("user"))).andExpect(status().isForbidden());
+        mockMvc.perform(setCapacity(EVENT_CAPACITY).with(tokenWithRoles("user"))).andExpect(status().isForbidden());
+        mockMvc.perform(setCapacity(VENUE_CAPACITY).with(tokenWithRoles("user"))).andExpect(status().isForbidden());
     }
 
     @Test
     void admin_canChangeVenueCapacity() throws Exception {
-        mockMvc.perform(put(VENUE_CAPACITY).with(tokenWithRoles("admin"))).andExpect(status().isOk());
+        mockMvc.perform(setCapacity(VENUE_CAPACITY).with(tokenWithRoles("admin"))).andExpect(status().isOk());
     }
 
     @Test
     void service_cannotChangeVenueCapacity() throws Exception {
-        mockMvc.perform(put(VENUE_CAPACITY).with(tokenWithRoles("service"))).andExpect(status().isForbidden());
+        mockMvc.perform(setCapacity(VENUE_CAPACITY).with(tokenWithRoles("service"))).andExpect(status().isForbidden());
     }
 
     @Test
     void otherMethods_areDenied() throws Exception {
         mockMvc.perform(delete("/api/v1/inventory/event/1").with(tokenWithRoles("admin", "service")))
                 .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(401, 403));
+    }
+
+    // An unexpected failure is answered through /error, an internal forward. Blocking it would turn every
+    // 500 into a 401, which looks like a login problem
+    @Test
+    void unexpectedError_keepsItsStatus() throws Exception {
+        mockMvc.perform(get("/error").with(request -> {
+                    request.setDispatcherType(DispatcherType.ERROR);
+                    request.setAttribute(RequestDispatcher.ERROR_STATUS_CODE, 500);
+                    return request;
+                }))
+                .andExpect(status().isInternalServerError());
+    }
+
+    // Calling the error page directly is still blocked
+    @Test
+    void errorPage_isNotPublic() throws Exception {
+        mockMvc.perform(get("/error")).andExpect(status().isUnauthorized());
+    }
+
+    // The old form, where the number in the path was subtracted, must not be taken for the new one
+    @Test
+    void capacityInThePath_isDenied() throws Exception {
+        mockMvc.perform(setCapacity(EVENT_CAPACITY + "/2").with(tokenWithRoles("admin"))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void capacity_mustBeAPositiveNumber() throws Exception {
+        for (String body : List.of("{}", "{ \"totalCapacity\": 0 }", "{ \"totalCapacity\": -5 }", "{ \"totalCapacity\": \"abc\" }")) {
+            for (String path : List.of(EVENT_CAPACITY, VENUE_CAPACITY)) {
+                mockMvc.perform(put(path).with(tokenWithRoles("admin")).contentType(MediaType.APPLICATION_JSON).content(body))
+                        .andExpect(status().isBadRequest());
+            }
+        }
+        verifyNoInteractions(inventoryService);
+    }
+
+    private static MockHttpServletRequestBuilder setCapacity(String path) {
+        return put(path).contentType(MediaType.APPLICATION_JSON).content("{ \"totalCapacity\": 22500 }");
     }
 
     private static MockHttpServletRequestBuilder reserve() {
