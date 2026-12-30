@@ -2,7 +2,7 @@
 # One Dockerfile for all services. The service is chosen with the build argument MODULE.
 
 # Stage 1: build the JAR
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.10.2-eclipse-temurin-27 AS build
 ARG MODULE
 WORKDIR /app
 COPY . .
