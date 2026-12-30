@@ -4,6 +4,7 @@ import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
 import { EventCard } from "./EventCard";
+import { hover } from "@/components/ui/hover";
 import { useEvents } from "@/lib/useEvents";
 import { filterEvents, parseFilters, toQuery, type EventFilters } from "@/lib/filters";
 import { totalTickets, venues } from "@/content/catalogue";
@@ -45,7 +46,7 @@ export function EventsBrowser({ initial }: { initial: EventInventory[] }) {
                 role="radio"
                 aria-checked={selected}
                 onClick={() => update({ ...filters, category })}
-                className={`relative h-10 whitespace-nowrap rounded-[10px] px-4 text-sm font-medium transition-colors ${selected ? "text-surface" : "text-ink hover:bg-sage/70"}`}
+                className={`relative h-10 whitespace-nowrap rounded-[10px] px-4 text-sm font-medium ${selected ? "text-surface transition-colors" : `text-ink ${hover.quiet}`}`}
               >
                 {selected && (
                   <motion.span layoutId="category-pill" className="absolute inset-0 -z-0 rounded-[10px] bg-forest" transition={{ type: "spring", stiffness: 420, damping: 34 }} />

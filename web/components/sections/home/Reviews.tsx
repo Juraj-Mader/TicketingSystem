@@ -5,6 +5,7 @@ import useEmblaCarousel from "embla-carousel-react";
 import Autoplay from "embla-carousel-autoplay";
 import { useReducedMotion } from "motion/react";
 import { ChevronLeft, ChevronRight, Star } from "lucide-react";
+import { hover } from "@/components/ui/hover";
 import type { HomeContent } from "@/content/home";
 
 // Small, modest review slider: equal slides, arrows, dots, swipe, autoplay that pauses on hover
@@ -45,10 +46,10 @@ export function Reviews({ c }: { c: HomeContent["reviews"] }) {
             </h2>
           </div>
           <div className="flex shrink-0 gap-2">
-            <button type="button" onClick={() => embla?.scrollPrev()} aria-label={c.prev} className="grid size-9 place-items-center rounded-[10px] border border-line bg-surface text-forest transition-colors hover:border-forest">
+            <button type="button" onClick={() => embla?.scrollPrev()} aria-label={c.prev} className={`grid size-9 place-items-center rounded-[10px] border border-line bg-surface text-forest ${hover.solid}`}>
               <ChevronLeft aria-hidden className="size-4" />
             </button>
-            <button type="button" onClick={() => embla?.scrollNext()} aria-label={c.next} className="grid size-9 place-items-center rounded-[10px] border border-line bg-surface text-forest transition-colors hover:border-forest">
+            <button type="button" onClick={() => embla?.scrollNext()} aria-label={c.next} className={`grid size-9 place-items-center rounded-[10px] border border-line bg-surface text-forest ${hover.solid}`}>
               <ChevronRight aria-hidden className="size-4" />
             </button>
           </div>

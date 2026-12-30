@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { hover } from "@/components/ui/hover";
 import { pageMetadata } from "@/lib/seo";
 import { getLocale } from "@/lib/locale";
 import { getMessages } from "@/lib/messages";
@@ -24,7 +25,7 @@ export default async function CookiesPage() {
     <LegalPage locale={locale} legal={legal} doc={legal.cookies} kicker={m.footer.legal}>
       <CookieSettingsButton
         label={legal.cookies.openSettings}
-        className="mt-6 inline-flex items-center rounded-[12px] border border-forest px-4 py-2.5 text-sm font-semibold text-forest transition-colors hover:bg-forest hover:text-surface"
+        className={`mt-6 inline-flex h-12 items-center rounded-[10px] border-[1.5px] border-forest px-5 text-[0.95rem] font-medium text-forest ${hover.solid}`}
       />
       <section aria-labelledby="storage-title" className="mt-14">
         <h2 id="storage-title" className="!text-[1.3rem]">

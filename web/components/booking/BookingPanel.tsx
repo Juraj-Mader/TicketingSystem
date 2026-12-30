@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { LoaderCircle, LogOut, Minus, Plus } from "lucide-react";
+import { hover } from "@/components/ui/hover";
 import { Button, ButtonRow } from "@/components/ui/Button";
 import { SeatsMeter } from "@/components/events/SeatsMeter";
 import { Ticket3D } from "@/components/tickets/Ticket3D";
@@ -163,13 +164,13 @@ export function BookingPanel({ initial, total }: { initial: EventInventory; tota
                 {t.tickets}
               </span>
               <div role="group" aria-labelledby="ticket-count-label" className="flex items-center rounded-[12px] border border-line bg-paper p-1">
-                <button type="button" onClick={() => setCount(Math.max(1, chosen - 1))} disabled={chosen <= 1 || soldOut} aria-label={t.fewer} className="grid size-10 place-items-center rounded-[9px] text-forest transition-colors hover:bg-sage disabled:opacity-35">
+                <button type="button" onClick={() => setCount(Math.max(1, chosen - 1))} disabled={chosen <= 1 || soldOut} aria-label={t.fewer} className={`grid size-10 place-items-center rounded-[9px] text-forest disabled:pointer-events-none disabled:opacity-35 ${hover.quiet}`}>
                   <Minus aria-hidden className="size-4" />
                 </button>
                 <output aria-live="polite" className="w-10 text-center font-display text-lg font-bold text-forest">
                   {soldOut ? 0 : chosen}
                 </output>
-                <button type="button" onClick={() => setCount(Math.min(max, chosen + 1))} disabled={chosen >= max || soldOut} aria-label={t.more} className="grid size-10 place-items-center rounded-[9px] text-forest transition-colors hover:bg-sage disabled:opacity-35">
+                <button type="button" onClick={() => setCount(Math.min(max, chosen + 1))} disabled={chosen >= max || soldOut} aria-label={t.more} className={`grid size-10 place-items-center rounded-[9px] text-forest disabled:pointer-events-none disabled:opacity-35 ${hover.quiet}`}>
                   <Plus aria-hidden className="size-4" />
                 </button>
               </div>

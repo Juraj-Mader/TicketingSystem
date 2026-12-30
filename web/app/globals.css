@@ -183,6 +183,29 @@
   }
 }
 
+/* ---------- Button hover: --fill sweeps in from the left (see components/ui/hover.ts) ---------- */
+@layer components {
+  .btn-fill {
+    background-image: linear-gradient(var(--fill), var(--fill));
+    background-origin: border-box;
+    background-repeat: no-repeat;
+    background-size: 0% 100%;
+    transition:
+      background-size 0.35s var(--ease-print),
+      color 0.35s var(--ease-print),
+      border-color 0.35s var(--ease-print),
+      transform 0.35s var(--ease-print);
+    @media (hover: hover) {
+      &:hover {
+        background-size: 100% 100%;
+      }
+    }
+    &:active {
+      transform: scale(0.98);
+    }
+  }
+}
+
 /* ---------- The 3D ticket's shape: two notches at the stub and a dashed tear line ---------- */
 @layer components {
   .ticket-shape {

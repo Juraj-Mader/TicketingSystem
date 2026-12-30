@@ -2,6 +2,7 @@
 
 import { useRef, useState, type PointerEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { hover } from "@/components/ui/hover";
 import { EventCard } from "@/components/events/EventCard";
 import { useEvents } from "@/lib/useEvents";
 import { sortByDate } from "@/lib/format";
@@ -48,7 +49,7 @@ export function EventRail({ initial, prev, next, label }: { initial: EventInvent
   };
 
   return (
-    <div className="relative">
+    <div>
       <ul
         ref={scroller}
         aria-label={label}
@@ -62,7 +63,7 @@ export function EventRail({ initial, prev, next, label }: { initial: EventInvent
             e.stopPropagation();
           }
         }}
-        className={`no-scrollbar flex gap-4 overflow-x-auto pb-6 pt-2 [padding-inline:max(1rem,calc((100%-1360px)/2+1rem))] sm:[padding-inline:max(1.5rem,calc((100%-1360px)/2+1.5rem))] lg:[padding-inline:max(2rem,calc((100%-1360px)/2+2rem))] ${
+        className={`no-scrollbar flex gap-4 overflow-x-auto pb-16 pt-2 [padding-inline:max(1rem,calc((100%-1360px)/2+1rem))] sm:[padding-inline:max(1.5rem,calc((100%-1360px)/2+1.5rem))] lg:[padding-inline:max(2rem,calc((100%-1360px)/2+2rem))] ${
           dragging ? "cursor-grabbing select-none" : "cursor-grab snap-x snap-mandatory"
         } [scroll-padding-inline:max(1rem,calc((100%-1360px)/2+1rem))]`}
       >
@@ -72,11 +73,12 @@ export function EventRail({ initial, prev, next, label }: { initial: EventInvent
           </li>
         ))}
       </ul>
-      <div className="site-container flex justify-end gap-2">
-        <button type="button" onClick={() => step(-1)} aria-label={prev} className="grid size-11 place-items-center rounded-[10px] border border-line bg-surface text-forest transition-colors hover:border-forest hover:bg-forest hover:text-surface active:scale-[0.97]">
+      {/* Moved up over the room the row leaves below for the shadow of a lifted card */}
+      <div className="site-container relative -mt-10 flex justify-end gap-2">
+        <button type="button" onClick={() => step(-1)} aria-label={prev} className={`grid size-11 place-items-center rounded-[10px] border border-line bg-surface text-forest ${hover.solid}`}>
           <ChevronLeft aria-hidden className="size-5" />
         </button>
-        <button type="button" onClick={() => step(1)} aria-label={next} className="grid size-11 place-items-center rounded-[10px] border border-line bg-surface text-forest transition-colors hover:border-forest hover:bg-forest hover:text-surface active:scale-[0.97]">
+        <button type="button" onClick={() => step(1)} aria-label={next} className={`grid size-11 place-items-center rounded-[10px] border border-line bg-surface text-forest ${hover.solid}`}>
           <ChevronRight aria-hidden className="size-5" />
         </button>
       </div>
