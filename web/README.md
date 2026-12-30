@@ -4,6 +4,9 @@ The website for the [ticketing backend](../README.md), live at
 [perfora-tau.vercel.app](https://perfora-tau.vercel.app). Next.js, React, TypeScript and Tailwind,
 in Slovak, Czech and English. The shop is made up and no real tickets are sold.
 
+The website was built with Claude (an AI assistant). A big part of the backend I wrote myself while
+learning; [the main README](../README.md#what-i-built-and-where-i-used-ai) says which parts.
+
 ## Running it
 
 You need Node.js 22 or newer.

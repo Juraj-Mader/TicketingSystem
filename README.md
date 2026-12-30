@@ -10,6 +10,20 @@ to learn how microservices talk to each other, and what happens to a booking whe
 
 The site runs on sample data in the browser. It isn't connected to this backend yet.
 
+## What I built and where I used AI
+
+This is a learning project, and I wrote a big part of the backend myself. I started in July 2026 and built
+it up step by step: the four services, Kafka between them, the gateway, Keycloak login and roles, Docker,
+tracing and tests.
+
+At the end of December 2026 I started using Claude (an AI assistant) to take it further:
+
+- **Backend:** a separate database per service, logins between services, and bookings that survive an
+  outage (the outbox, retries and dead letters).
+- **Website:** built with Claude.
+
+Commits made with Claude's help are marked `Co-Authored-By: Claude`, so you can see which is which.
+
 ## How a booking works
 
 ```
