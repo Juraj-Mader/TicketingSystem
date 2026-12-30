@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Cookie, X } from "lucide-react";
 import { Analytics } from "@vercel/analytics/next";
+import { hover } from "@/components/ui/hover";
 import { Button } from "@/components/ui/Button";
 import { useI18n } from "@/components/providers/I18nProvider";
 import { OPEN_CONSENT, type ConsentChoices } from "@/lib/consent";
@@ -128,7 +129,7 @@ export function ConsentManager() {
                 </h2>
                 <p className="mt-2 text-[0.92rem] text-muted">{t.prefsText}</p>
               </div>
-              <button type="button" onClick={() => setPrefsOpen(false)} aria-label={t.close} className="grid size-9 shrink-0 place-items-center rounded-[10px] text-forest hover:bg-sage">
+              <button type="button" onClick={() => setPrefsOpen(false)} aria-label={t.close} className={`grid size-9 shrink-0 place-items-center rounded-[10px] text-forest ${hover.quiet}`}>
                 <X aria-hidden className="size-5" />
               </button>
             </div>

@@ -26,6 +26,7 @@ import {
   X,
   CalendarDays,
 } from "lucide-react";
+import { hover } from "@/components/ui/hover";
 import { useI18n } from "@/components/providers/I18nProvider";
 import { Logo } from "./Logo";
 import { LanguageSwitcher } from "./LanguageSwitcher";
@@ -347,7 +348,7 @@ export function Header() {
               setStripHidden(true);
             }}
             aria-label={m.demo.dismiss}
-            className="grid size-7 shrink-0 place-items-center rounded-md text-sage/80 transition-colors hover:bg-forest-800 hover:text-surface"
+            className={`grid size-7 shrink-0 place-items-center rounded-md text-sage/80 ${hover.quietOnDark}`}
           >
             <X aria-hidden className="size-4" />
           </button>
@@ -408,12 +409,12 @@ export function Header() {
             <LanguageSwitcher className="hidden sm:block" />
             <Link
               href={`/${locale}/my-tickets`}
-              className="group relative hidden h-10 items-center gap-2 whitespace-nowrap rounded-[10px] bg-forest px-4 text-sm font-medium text-surface transition-[background-color,transform] duration-300 hover:bg-forest-900 active:scale-[0.98] min-[420px]:inline-flex"
+              className={`group relative hidden h-10 items-center gap-2 whitespace-nowrap rounded-[10px] bg-forest px-4 text-sm font-medium text-surface min-[420px]:inline-flex ${hover.solid}`}
             >
-              <Ticket aria-hidden className="size-4 transition-transform duration-300 group-hover:-rotate-12" />
+              <Ticket aria-hidden className="size-4" />
               {m.nav.myTickets}
               {ticketCount > 0 && (
-                <span className="grid min-w-5 place-items-center rounded-full bg-stamp px-1.5 font-mono text-[0.7rem] font-semibold leading-5 text-surface">
+                <span className="grid min-w-5 place-items-center rounded-full bg-stamp px-1.5 font-mono text-[0.7rem] font-semibold leading-5 text-surface transition-colors duration-300 group-hover:bg-forest">
                   <span className="sr-only">: </span>
                   {ticketCount}
                 </span>
@@ -426,7 +427,7 @@ export function Header() {
               aria-controls="mobile-drawer"
               aria-label={menuOpen ? m.nav.closeMenu : m.nav.openMenu}
               onClick={() => setMenuFor(menuOpen ? null : pathname)}
-              className="relative grid size-10 place-items-center rounded-[10px] border border-line bg-surface text-forest lg:hidden"
+              className={`relative grid size-10 place-items-center rounded-[10px] border border-line bg-surface text-forest lg:hidden ${hover.solid}`}
             >
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span

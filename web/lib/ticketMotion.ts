@@ -1,15 +1,15 @@
 // The motion of the falling tickets, without React or the DOM so it can be tested.
-// Units: px, seconds and degrees. A positive angle turns clockwise, so the right side is the low one.
+// Units: px on the page, seconds and degrees. A positive angle turns clockwise, so the right side is the low one.
 
 type Range = readonly [min: number, max: number];
 
 export const CONFIG = {
-  count: { desktop: 8, mobile: 4 }, // mobile = below Tailwind's md
+  count: { desktop: 7, mobile: 3 }, // per screenful of page; mobile = below Tailwind's md
   width: 210, // px, before scaling
   aspect: 2.05, // Ticket3D's width / height
-  scale: { desktop: [0.5, 0.88] as Range, mobile: [0.42, 0.64] as Range },
-  delay: [0, 1.2] as Range, // s a ticket waits above the screen before it falls again
-  fall: [32, 108] as Range, // px/s when fully tilted
+  scale: { desktop: [0.42, 0.75] as Range, mobile: [0.36, 0.55] as Range },
+  delay: [0, 1.2] as Range, // s a ticket waits above the page before it falls again
+  fall: [42, 96] as Range, // px/s when fully tilted
   levelFall: 0.8, // share of the fall speed left when level
   drift: [4, 16] as Range, // px/s, to a random side
   slide: [45, 90] as Range, // px/s toward the low side when fully tilted
@@ -24,21 +24,18 @@ export const CONFIG = {
   },
   start: 25, // degrees off its resting angle a ticket may start
   flutter: [8, 30] as Range, // degrees a ticket tips toward and away from the viewer
-  wind: {
-    fullSpeed: 2600, // px/s of scrolling that gives the strongest wind
-    attack: 0.08, // s
-    fade: 0.33, // s; three of these, about 1 s, and the wind is gone
-    drift: 130, // px/s added at full wind
-    lean: 11, // degrees a ticket leans at full wind
-    inertia: 0.3, // s a ticket takes to follow a change of wind
-  },
+  inertia: 0.3, // s a ticket takes to turn back at the side of the page
   opacity: 0.15, // the same everywhere; higher makes the text in front of tickets harder to read
   appear: 0.8, // s the tickets take to fade in when the page opens
+  even: { strength: 0.6, most: 0.4, time: 1.5 }, // tickets speed up or slow down by up to `most`, over `time` s, to fill gaps
   spread: 8, // places tried for a new ticket; the one farthest from the others wins
   sidePull: 60, // px/s back toward the screen for a ticket hanging over its side
   step: 1 / 60, // s, the simulation's step
-  update: 0.1, // s between updates; the browser plays the movement in between
-  lookAhead: 0.15, // s of movement handed to the browser each time; longer than update, to cover a late frame
+  fps: 60, // drawings a second at most; screens with 120 Hz draw every second frame
+  update: 0.1, // s between checks of how evenly the tickets are spread
+  longest: 0.15, // s of movement made up at most after a late frame
+  reach: 0.5, // screens drawn above and below the visible part, ready for scrolling
+  density: 2, // canvas pixels per CSS pixel at most; more can't be seen on something this faint
 } as const;
 
 // How a ticket likes to fall. flat: long side horizontal; upright: long side vertical
@@ -52,6 +49,8 @@ export interface Ticket {
   y: number;
   delay: number;
   fall: number;
+  // Share of its fall speed, a little more or less than 1 to even out the page
+  hurry: number;
   drift: number;
   slide: number;
   // Sideways speed from sliding, px/s
@@ -72,20 +71,16 @@ export interface Ticket {
   flutter: number;
   tipX: number;
   tipY: number;
-  // Sideways speed from drift and wind, px/s
+  // Sideways speed from drift, px/s
   push: number;
-  // The side the wind leans it to
-  side: 1 | -1;
 }
 
 export interface Env {
   width: number;
+  // The page's height down to the footer
   height: number;
-  // The footer's top edge on the screen
-  edge: number;
-  wind: number;
   random: () => number;
-  // The tickets on the screen, so a new one starts away from them
+  // The tickets on the page, so a new one starts away from them
   others?: readonly Ticket[];
 }
 
@@ -136,7 +131,7 @@ function startX({ width, random, others = [] }: Pick<Env, "width" | "random" | "
   return best;
 }
 
-// A new ticket: waiting above the screen, or already falling at a given height
+// A new ticket: waiting above the page, or already falling at a given height
 export function spawn(env: Pick<Env, "width" | "random" | "others">, scales: Range, height?: number): Ticket {
   const { random } = env;
   const scale = between(scales, random);
@@ -153,6 +148,7 @@ export function spawn(env: Pick<Env, "width" | "random" | "others">, scales: Ran
     y,
     delay: between(CONFIG.delay, random),
     fall: between(CONFIG.fall, random),
+    hurry: 1,
     drift,
     push: drift,
     slide: between(CONFIG.slide, random),
@@ -170,42 +166,51 @@ export function spawn(env: Pick<Env, "width" | "random" | "others">, scales: Ran
     flutter: between(CONFIG.flutter, random),
     tipX: 0,
     tipY: 0,
-    side: side(random),
   };
   tip(ticket);
   return ticket;
 }
 
-// The first tickets: spread over the whole screen, so it is never empty at the start
-export function scatter(env: Pick<Env, "width" | "height" | "random">, count: number, scales: Range): Ticket[] {
-  const tickets: Ticket[] = [];
-  const rows = Array.from({ length: count }, (_, i) => i);
+// Fits the tickets to a page that has just opened, grown or got shorter (its height was `from`): spreads new ones over
+// the new part and drops those below the end. The others keep falling as they were.
+export function fit(tickets: Ticket[], env: Pick<Env, "width" | "height" | "random">, count: number, scales: Range, from = 0) {
+  for (let i = tickets.length - 1; i >= 0; i--) if (tickets[i].y > env.height) tickets.splice(i, 1);
+  const missing = env.height > from ? Math.max(0, count - tickets.length) : 0;
+  const rows = Array.from({ length: missing }, (_, i) => i);
   while (rows.length > 0) {
     const [row] = rows.splice(Math.floor(env.random() * rows.length), 1);
-    tickets.push(spawn({ ...env, others: tickets }, scales, ((row + env.random()) / count) * env.height));
+    tickets.push(spawn({ ...env, others: tickets }, scales, from + ((row + env.random()) / missing) * (env.height - from)));
   }
-  return tickets;
 }
 
-// Wind from 0 to 1. Only the speed of the scroll matters, not its direction.
-export function blowWind(wind: number, scrollSpeed: number, dt: number): number {
-  const target = Math.min(1, Math.abs(scrollSpeed) / CONFIG.wind.fullSpeed);
-  return wind + (target - wind) * ease(dt, target > wind ? CONFIG.wind.attack : CONFIG.wind.fade);
+// Tickets fall at different speeds, so they would bunch up in time. Each one hurries a little away from tickets close
+// above it and holds back from those close below. Past the ends of the page it counts the tickets that would be there.
+export function evenOut(tickets: Ticket[], seconds: number, height: number, screen: number, perScreen: number) {
+  const beyond = (distance: number) => (perScreen * Math.max(0, 1 - distance / screen) ** 2) / 2;
+  for (const t of tickets) {
+    let push = beyond(t.y) - beyond(height - t.y);
+    for (const o of tickets) {
+      const above = t.y - o.y;
+      if (o !== t && Math.abs(above) < screen) push += Math.sign(above) * (1 - Math.abs(above) / screen);
+    }
+    const { strength, most, time } = CONFIG.even;
+    t.hurry += (1 + Math.max(-most, Math.min(most, push * strength)) - t.hurry) * ease(seconds, time);
+  }
 }
 
 // How the turning speeds up or slows down, degrees/s². The ticket is pushed, it isn't placed: it has momentum, so
 // every movement grows out of the one before.
-function turn(t: Ticket, wind: number) {
+function turn(t: Ticket) {
   // The hold on it loosens and tightens, and its swings grow and shrink, so no two are alike
   const hold = t.hold * (1 + 0.3 * air(t, 3));
   const swing = t.swing * (1 + 0.25 * air(t, 4));
-  const off = wrap(t.angle - t.rest - t.side * wind * CONFIG.wind.lean);
+  const off = wrap(t.angle - t.rest);
   const size = Math.hypot(off, t.turning / hold) / swing;
   const drag = t.drag * Math.min(2, size * size - 1);
   return t.air * air(t, 0) - hold * hold * off - drag * t.turning;
 }
 
-// Moves one ticket by dt. Says when it was put somewhere else: "respawn" above the screen, "wrap" on its other side.
+// Moves one ticket by dt. Says when it was put somewhere else: "respawn" above the page, "wrap" on its other side.
 export function step(t: Ticket, dt: number, env: Env, scales: Range = CONFIG.scale.desktop): "respawn" | "wrap" | undefined {
   if (t.mode === "waiting") {
     t.delay -= dt;
@@ -214,20 +219,19 @@ export function step(t: Ticket, dt: number, env: Env, scales: Range = CONFIG.sca
   }
 
   // The tilt decides where the ticket slides and how fast it falls
-  const { wind } = env;
   t.age += dt;
-  t.turning += turn(t, wind) * dt;
+  t.turning += turn(t) * dt;
   t.angle = wrap(t.angle + t.turning * dt);
   tip(t);
   const tilted = lean(t.angle);
   const r = radius(t.scale);
   const inward = t.x < r ? 1 : t.x > env.width - r ? -1 : 0;
   if (inward) t.drift = inward * Math.abs(t.drift);
-  const push = t.drift + inward * CONFIG.sidePull + Math.sign(t.drift) * wind * CONFIG.wind.drift;
-  t.push += (push - t.push) * ease(dt, CONFIG.wind.inertia);
+  const push = t.drift + inward * CONFIG.sidePull;
+  t.push += (push - t.push) * ease(dt, CONFIG.inertia);
   t.glide += (t.slide * tilted - t.glide) * ease(dt, CONFIG.glide);
   t.x += (t.glide + t.push) * dt;
-  t.y += t.fall * (CONFIG.levelFall + (1 - CONFIG.levelFall) * tilted * tilted) * dt;
+  t.y += t.fall * t.hurry * (CONFIG.levelFall + (1 - CONFIG.levelFall) * tilted * tilted) * dt;
 
   // Out on one side, back in on the other
   if (t.x < -r || t.x > env.width + r) {
@@ -235,8 +239,8 @@ export function step(t: Ticket, dt: number, env: Env, scales: Range = CONFIG.sca
     return "wrap";
   }
 
-  // Out of sight below the screen or behind the footer: back to the top as a new ticket
-  if (t.y - halfHeight(t) > Math.min(env.height, env.edge)) {
+  // Out of sight behind the footer: back to the top as a new ticket
+  if (t.y - halfHeight(t) > env.height) {
     Object.assign(t, spawn(env, scales));
     return "respawn";
   }
@@ -245,20 +249,4 @@ export function step(t: Ticket, dt: number, env: Env, scales: Range = CONFIG.sca
 // Moves one ticket by any amount of time
 export function advance(t: Ticket, seconds: number, env: Env, scales?: Range) {
   for (let left = seconds; left > 1e-6; left -= CONFIG.step) step(t, Math.min(left, CONFIG.step), env, scales);
-}
-
-// Where a ticket will be and the path there, up to the moment it is put somewhere else
-export function predict(t: Ticket, seconds: number, env: Env): { ticket: Ticket; seconds: number; path: { at: number; ticket: Ticket }[] } {
-  let ticket = { ...t };
-  const path = [{ at: 0, ticket }];
-  let done = 0;
-  while (seconds - done > 1e-6) {
-    const dt = Math.min(seconds - done, CONFIG.step);
-    const next = { ...ticket };
-    if (step(next, dt, env) || next.mode !== t.mode) break;
-    ticket = next;
-    done += dt;
-    path.push({ at: done, ticket });
-  }
-  return { ticket, seconds: done, path };
 }

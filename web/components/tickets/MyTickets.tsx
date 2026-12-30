@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { LoaderCircle, RotateCcw, Ticket } from "lucide-react";
+import { hover } from "@/components/ui/hover";
 import { Button, ButtonRow } from "@/components/ui/Button";
 import { Stamp } from "@/components/sections/home/Stamp";
 import { SignInModal } from "@/components/booking/SignInModal";
@@ -115,15 +116,15 @@ export function MyTickets({ catalogue }: { catalogue: EventInventory[] }) {
             {askReset ? (
               <>
                 <span className="text-ink">{t.resetConfirm}</span>
-                <button type="button" onClick={reset} className="rounded-[10px] bg-stamp px-3 py-1.5 font-medium text-surface hover:bg-stamp-ink">
+                <button type="button" onClick={reset} className={`rounded-[10px] bg-stamp px-3 py-1.5 font-medium text-surface ${hover.solid}`}>
                   {t.resetYes}
                 </button>
-                <button type="button" onClick={() => setAskReset(false)} className="rounded-[10px] px-3 py-1.5 font-medium text-forest hover:bg-sage">
+                <button type="button" onClick={() => setAskReset(false)} className={`rounded-[10px] px-3 py-1.5 font-medium text-forest ${hover.quiet}`}>
                   {t.resetNo}
                 </button>
               </>
             ) : (
-              <button type="button" onClick={() => (setAskReset(true), setNotice(""))} className="inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 font-medium text-forest hover:bg-sage">
+              <button type="button" onClick={() => (setAskReset(true), setNotice(""))} className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 font-medium text-forest ${hover.quiet}`}>
                 <RotateCcw aria-hidden className="size-4" />
                 {t.reset}
               </button>

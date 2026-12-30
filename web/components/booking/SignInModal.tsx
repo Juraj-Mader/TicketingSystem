@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { UserRound, X } from "lucide-react";
+import { hover } from "@/components/ui/hover";
 import { Button } from "@/components/ui/Button";
 import { useI18n } from "@/components/providers/I18nProvider";
 import { setDemoSession } from "@/lib/demoSession";
@@ -39,7 +40,7 @@ export function SignInModal({ open, onClose, onSignedIn }: { open: boolean; onCl
           transition={reduce ? { duration: 0.15 } : { type: "spring", stiffness: 380, damping: 30 }}
           className="relative rounded-[20px] border border-line bg-surface p-6 shadow-[0_40px_80px_-30px_rgba(20,35,25,.5)] sm:p-8"
         >
-          <button type="button" onClick={onClose} aria-label={t.cancel} className="absolute right-3 top-3 grid size-9 place-items-center rounded-[10px] text-muted hover:bg-sage hover:text-forest">
+          <button type="button" onClick={onClose} aria-label={t.cancel} className={`absolute right-3 top-3 grid size-9 place-items-center rounded-[10px] text-muted ${hover.quiet}`}>
             <X aria-hidden className="size-5" />
           </button>
           <span className="grid size-12 place-items-center rounded-[14px] bg-sage text-forest">

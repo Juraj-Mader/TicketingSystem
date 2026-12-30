@@ -10,6 +10,11 @@ describe("security headers", () => {
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("upgrade-insecure-requests");
     expect(csp).not.toContain("unsafe-eval");
+    expect(csp).not.toContain("va.vercel-scripts.com");
+  });
+
+  it("blocks scripts written into HTML attributes", () => {
+    expect(contentSecurityPolicy({ isDev: false })).toContain("script-src-attr 'none'");
   });
 
   it("lets the browser reach the live backend when one is configured", () => {
@@ -26,6 +31,6 @@ describe("security headers", () => {
     const keys = (isDev: boolean) => securityHeaders({ isDev }).map((h) => h.key);
     expect(keys(false)).toContain("Strict-Transport-Security");
     expect(keys(true)).not.toContain("Strict-Transport-Security");
-    expect(keys(false)).toEqual(expect.arrayContaining(["X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy", "Permissions-Policy"]));
+    expect(keys(false)).toEqual(expect.arrayContaining(["X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy", "Permissions-Policy", "Cross-Origin-Opener-Policy"]));
   });
 });
