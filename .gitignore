@@ -30,3 +30,24 @@ logs/
 
 # IntelliJ build output
 out/
+
+# Env files and local overrides
+.env.*
+!.env.example
+docker-compose.override.yml
+application-local.*
+
+# Keys and certificates
+*.pem
+*.key
+*.p12
+*.jks
+
+# Dumps
+*.hprof
+/*.sql
+
+# Local AI tool files
+.claude/settings.local.json
+.claude/worktrees/
+.superpowers/
