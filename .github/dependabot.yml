@@ -15,6 +15,10 @@ updates:
     cooldown: { default-days: 7 }
     groups:
       web: { patterns: [ '*' ] }
+    ignore:
+      # eslint-config-next doesn't support TypeScript 7 yet, so npm refuses to install them together
+      - dependency-name: typescript
+        update-types: [ version-update:semver-major ]
 
   - package-ecosystem: github-actions
     directory: /
@@ -27,8 +31,23 @@ updates:
     directory: /
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
+    ignore:
+      # The project is built for Java 21. The Maven image has its Java version in the tag, so even a small
+      # Maven update can bring a newer Java.
+      - dependency-name: eclipse-temurin
+        update-types: [ version-update:semver-major ]
+      - dependency-name: maven
+        update-types: [ version-update:semver-major, version-update:semver-minor ]
 
   - package-ecosystem: docker-compose
     directory: /
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
+    groups:
+      # Kafka, ZooKeeper and Schema Registry are released together
+      kafka: { patterns: [ 'confluentinc/*' ] }
+    ignore:
+      # A new major version can change the stored data for good (MySQL) or need a new setup (Kafka 8 has no
+      # ZooKeeper), and CI doesn't start these images. So these upgrades are done by hand.
+      - dependency-name: '*'
+        update-types: [ version-update:semver-major ]
