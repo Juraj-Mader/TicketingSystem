@@ -34,7 +34,7 @@ services:
 
   # Kafka needs ZooKeeper to manage the broker
   zookeeper:
-    image: confluentinc/cp-zookeeper:7.5.0
+    image: confluentinc/cp-zookeeper:7.9.1
     restart: unless-stopped
     hostname: zookeeper
     container_name: zookeeper
