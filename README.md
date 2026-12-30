@@ -35,7 +35,8 @@ client -> gateway -> booking -> Kafka -> order -> inventory
 ```
 
 1. The gateway checks the Keycloak token and passes the request on.
-2. The booking service saves the booking as `PENDING` and answers right away.
+2. The booking service asks inventory if there are enough tickets, saves the booking as `PENDING` and
+   answers without waiting for the rest.
 3. The order service picks it up from Kafka and reserves the tickets in inventory.
 4. The result comes back through Kafka and the booking becomes `CONFIRMED` or `REJECTED`.
 
@@ -72,11 +73,13 @@ Without PowerShell, copy `.env.example` to `.env` and fill in every empty value 
 | Grafana    | http://localhost:3000 (admin / admin) |
 
 You can list events without logging in. To book, load the helpers in PowerShell; they put a token
-for `demo-user` in `$user`:
+for `demo-user` in `$user`. This books two tickets and then lists your bookings. `Test-Api` prints only
+the status code, so expect 202 and 200:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
 . .\scripts\dev-tokens.ps1
+Test-Api POST http://localhost:8090/api/v1/booking $user '{"eventId":1,"ticketCount":2}'
 Test-Api GET http://localhost:8090/api/v1/booking $user
 ```
 
@@ -97,6 +100,16 @@ stack up, `scripts/smoke-test.ps1` tests it end to end.
 
 ## What's missing
 
-- Cancelling a booking
-- Real login on the website
-- Kafka still runs with ZooKeeper
+Features:
+
+- Bookings can't be cancelled.
+- The website isn't connected to the backend. It can already read events from the gateway, but booking
+  needs a real Keycloak login on the site.
+
+Technical limits:
+
+- Kafka still needs ZooKeeper, which Kafka 4 no longer supports.
+- Messages in the dead letter topic have to be checked by hand. Nothing sends them again.
+- The gateway counts rate limits in memory, so running several gateways would need a shared store like Redis.
+- One booking shows up as three separate traces, because the outbox doesn't pass the trace id on.
+- All services share one MySQL server, although each has its own schema and user.
