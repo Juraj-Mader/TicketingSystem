@@ -94,7 +94,7 @@ const sk: HoodContent = {
     items: [
       { title: "Krátke okno PENDING", text: "Rezervácia je prijatá skôr, než sú miesta zarezervované, takže klienti sa na výsledok pýtajú. Zvyčajne to trvá oveľa menej ako sekundu." },
       { title: "Jeden server MySQL", text: "Každá služba má vlastnú schému a používateľa, ale zdieľajú jeden server. V produkcii by sa rozdelili." },
-      { title: "Mŕtva správa zamietne rezerváciu", text: "Nečitateľná udalosť sa odloží, aby sa na ňu pozrel človek; nič ju automaticky neprehrá znova." },
+      { title: "Mŕtve správy čakajú na človeka", text: "Správa, ktorá sa nedá spracovať, sa odloží, aby sa na ňu niekto pozrel; nič ju automaticky neprehrá znova." },
       { title: "Limity v pamäti", text: "Každá inštancia brány počíta sama. Viac inštancií by potrebovalo spoločné úložisko, napríklad Redis." },
     ],
   },

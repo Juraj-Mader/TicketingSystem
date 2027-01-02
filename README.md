@@ -8,7 +8,7 @@ to learn how microservices talk to each other, and what happens to a booking whe
 
 **Website: [perfora-tau.vercel.app](https://perfora-tau.vercel.app)** (Slovak, Czech, English)
 
-[![The Perfora home page: "Tickets for your next night out." next to three tickets](docs/perfora.png)](https://perfora-tau.vercel.app)
+[![The Perfora home page: a theatre cut open, where every room is a page of the website](docs/perfora.png)](https://perfora-tau.vercel.app)
 
 The site runs on sample data in the browser. It isn't connected to this backend yet.
 
@@ -21,7 +21,8 @@ tracing and tests.
 At the end of December 2026 I started using Claude (an AI assistant) to take it further:
 
 - **Backend:** a separate database per service, logins between services, and bookings that survive an
-  outage (the outbox, retries and dead letters).
+  outage (the outbox, retries and dead letters). Later also cancelling a booking and following one booking
+  through all the services in a single trace.
 - **Website:** built with Claude.
 
 Commits made with Claude's help are marked `Co-Authored-By: Claude`, so you can see which is which.
@@ -46,6 +47,8 @@ and then it's `CANCELLED`.
 
 If Kafka is down, bookings wait in an outbox table and go out later. If a message arrives twice, the
 booking id stops it from taking tickets, or giving them back, twice.
+
+Each booking is one trace in Grafana, from the gateway to its final status, so you can see where its time went.
 
 | Folder              | What it does                                    |
 |---------------------|-------------------------------------------------|
@@ -112,6 +115,6 @@ Feature:
 Technical limits:
 
 - Kafka still needs ZooKeeper, which Kafka 4 no longer supports.
-- Messages in the dead letter topics have to be checked by hand. Nothing sends them again.
+- Messages in the dead letter topics have to be checked by hand. Nothing sends them again automatically.
 - The gateway counts rate limits in memory, so running several gateways would need a shared store like Redis.
 - All services share one MySQL server, although each has its own schema and user.
