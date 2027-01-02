@@ -164,6 +164,54 @@ describe("getBooking", () => {
   });
 });
 
+describe("cancelBooking", () => {
+  async function confirmed(ticketCount = 2) {
+    const booking = await api.createBooking({ eventId: 1, ticketCount });
+    clock += SETTLE_MS;
+    await api.listBookings();
+    return booking.bookingId;
+  }
+
+  it("is CANCELLING first, then CANCELLED with the seats back", async () => {
+    const id = await confirmed();
+    expect((await api.getEvent(1)).capacity).toBe(48);
+
+    expect((await api.cancelBooking(id)).status).toBe("CANCELLING");
+    expect((await api.getEvent(1)).capacity).toBe(48);
+    clock += SETTLE_MS;
+
+    expect((await api.getBooking(id)).status).toBe("CANCELLED");
+    expect((await api.getEvent(1)).capacity).toBe(50);
+  });
+
+  it("returns the seats only once, however often it is asked", async () => {
+    const id = await confirmed();
+    await api.cancelBooking(id);
+    await api.cancelBooking(id);
+    clock += SETTLE_MS;
+    expect((await api.cancelBooking(id)).status).toBe("CANCELLED");
+    clock += SETTLE_MS;
+
+    expect((await newApi().getEvent(1)).capacity).toBe(50);
+  });
+
+  it("answers with the same fields as the backend", async () => {
+    const before = await api.createBooking({ eventId: 1, ticketCount: 1 });
+    clock += SETTLE_MS;
+
+    expect(Object.keys(await api.cancelBooking(before.bookingId)).sort()).toEqual(Object.keys(before).sort());
+  });
+
+  it("refuses a PENDING or REJECTED booking, and an unknown one", async () => {
+    const first = await api.createBooking({ eventId: 2, ticketCount: 3 });
+    const second = await api.createBooking({ eventId: 2, ticketCount: 1 });
+    expect((await problem(api.cancelBooking(first.bookingId))).problem.code).toBe("BOOKING_NOT_CANCELLABLE");
+    clock += SETTLE_MS;
+    expect((await problem(api.cancelBooking(second.bookingId))).status).toBe(409);
+    expect((await problem(api.cancelBooking("nope"))).problem.code).toBe("BOOKING_NOT_FOUND");
+  });
+});
+
 describe("listBookings", () => {
   it("lists newest first and caps the page size at 50", async () => {
     const ids: string[] = [];

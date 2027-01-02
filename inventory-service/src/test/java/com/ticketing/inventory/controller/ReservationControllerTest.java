@@ -27,9 +27,12 @@ import java.util.Map;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -104,6 +107,23 @@ class ReservationControllerTest {
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
 
         verifyNoInteractions(reservationService);
+    }
+
+    @Test
+    void release_returns204() throws Exception {
+        mockMvc.perform(delete(URL + "/" + BOOKING_ID).with(serviceToken())).andExpect(status().isNoContent());
+
+        verify(reservationService).release(1L, BOOKING_ID);
+    }
+
+    @Test
+    void release_unknownReservation_returns404() throws Exception {
+        doThrow(new ResourceNotFoundException(ErrorCode.RESERVATION_NOT_FOUND, "No reservation"))
+                .when(reservationService).release(1L, BOOKING_ID);
+
+        mockMvc.perform(delete(URL + "/" + BOOKING_ID).with(serviceToken()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESERVATION_NOT_FOUND"));
     }
 
     private static MockHttpServletRequestBuilder reserve(String body) {

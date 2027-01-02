@@ -7,13 +7,14 @@ import { Button } from "@/components/ui/Button";
 import { SignInModal } from "@/components/booking/SignInModal";
 import { useI18n } from "@/components/providers/I18nProvider";
 import { dataMode, getApi } from "@/lib/api/client";
-import type { BookingResponse, EventInventory } from "@/lib/api/types";
+import { ApiError, type BookingResponse, type EventInventory } from "@/lib/api/types";
 import { bookingErrorKey } from "@/lib/bookingErrors";
 import { useDemoSession } from "@/lib/demoSession";
 import { announceBookingsChanged, BOOKINGS_CHANGED } from "@/lib/useBookings";
 import { useEvents } from "@/lib/useEvents";
 import { fill, formatDate, formatInstant, formatPrice, formatTime } from "@/lib/format";
 
+const textButton = "cursor-pointer font-medium text-forest underline underline-offset-4";
 const PAGE_SIZE = 10;
 const POLL_MS = 700;
 
@@ -63,8 +64,8 @@ export function MyTickets({ catalogue }: { catalogue: EventInventory[] }) {
     };
   }, [signedIn, refresh]);
 
-  // Keep asking while any booking is still PENDING, then tell the rest of the house how it ended
-  const anyPending = bookings?.some((b) => b.status === "PENDING") ?? false;
+  // Keep asking while any booking is still on its way (being booked or cancelled), then tell the rest of the house how it ended
+  const anyPending = bookings?.some((b) => b.status === "PENDING" || b.status === "CANCELLING") ?? false;
   const wasPending = useRef(false);
   useEffect(() => {
     if (wasPending.current && !anyPending) announceBookingsChanged();
@@ -111,8 +112,6 @@ export function MyTickets({ catalogue }: { catalogue: EventInventory[] }) {
   }
 
   const byId = new Map(events.map((e) => [e.eventId, e]));
-  const textButton = "cursor-pointer font-medium text-forest underline underline-offset-4";
-
   return (
     <>
       {bookings?.length === 0 ? (
@@ -165,9 +164,16 @@ export function MyTickets({ catalogue }: { catalogue: EventInventory[] }) {
 function BookingRow({ booking, event }: { booking: BookingResponse; event?: EventInventory }) {
   const { locale, m } = useI18n();
   const t = m.myTickets;
-  const rejected = booking.status === "REJECTED";
+  const over = booking.status === "REJECTED" || booking.status === "CANCELLED";
+  const waiting = booking.status === "PENDING" || booking.status === "CANCELLING";
   const title = event?.event ?? fill(t.unknownEvent, { id: booking.eventId });
-  const status = rejected ? m.booking.rejected[booking.reason ?? "INVALID_REQUEST"] : booking.status === "PENDING" ? m.booking.pending : t.confirmed;
+  const status = {
+    PENDING: m.booking.pending,
+    CONFIRMED: t.confirmed,
+    REJECTED: m.booking.rejected[booking.reason ?? "INVALID_REQUEST"],
+    CANCELLING: t.cancelling,
+    CANCELLED: t.cancelled,
+  }[booking.status];
 
   return (
     <li className="grid grid-cols-[4.75rem_minmax(0,1fr)] border-t-2 border-dashed border-tear px-1 py-3 leading-snug">
@@ -176,7 +182,7 @@ function BookingRow({ booking, event }: { booking: BookingResponse; event?: Even
       </span>
       <div className="min-w-0">
         {event ? (
-          <Link href={`/${locale}/events/${event.eventId}`} className={`font-semibold underline-offset-4 hover:underline ${rejected ? "text-muted line-through" : ""}`}>
+          <Link href={`/${locale}/events/${event.eventId}`} className={`font-semibold underline-offset-4 hover:underline ${over ? "text-muted line-through" : ""}`}>
             {title}
           </Link>
         ) : (
@@ -190,12 +196,60 @@ function BookingRow({ booking, event }: { booking: BookingResponse; event?: Even
         <p className="mt-1 text-[0.92rem]">
           {fill(t.tickets, { n: booking.ticketCount })}, {formatPrice(booking.totalPrice, locale)}
         </p>
-        <p role="status" className={`mt-1 flex items-start gap-1.5 text-[0.92rem] font-medium ${rejected ? "text-stamp-deep" : "text-forest"}`}>
-          {booking.status === "PENDING" && <LoaderCircle aria-hidden className="mt-0.5 size-4 shrink-0 animate-spin" />}
+        <p id={`status-${booking.bookingId}`} tabIndex={-1} role="status" className={`mt-1 flex outline-none items-start gap-1.5 text-[0.92rem] font-medium ${over ? "text-stamp-deep" : "text-forest"}`}>
+          {waiting && <LoaderCircle aria-hidden className="mt-0.5 size-4 shrink-0 animate-spin" />}
           {status}
         </p>
         <p className="mt-1 text-sm text-muted">{fill(t.bookedAt, { date: formatInstant(booking.createdAt, locale) })}</p>
+        {booking.status === "CONFIRMED" && <CancelBooking booking={booking} title={title} />}
       </div>
     </li>
+  );
+}
+
+// Cancelling takes a second click. The keyboard focus follows: to the question, back when the answer is no,
+// and to the status once it is sent.
+function CancelBooking({ booking, title }: { booking: BookingResponse; title: string }) {
+  const { m } = useI18n();
+  const t = m.myTickets;
+  const [step, setStep] = useState<"idle" | "asking" | "sending" | "kept">("idle");
+  const [error, setError] = useState("");
+
+  async function cancel() {
+    setStep("sending");
+    setError("");
+    try {
+      await getApi().cancelBooking(booking.bookingId);
+      // The buttons are about to go away, so the focus moves to the booking's status
+      document.getElementById(`status-${booking.bookingId}`)?.focus();
+      announceBookingsChanged();
+    } catch (e) {
+      setError(e instanceof ApiError && e.problem.code === "EVENT_STARTED" ? t.cancelStarted : t.cancelFailed);
+      setStep("kept");
+    }
+  }
+
+  return (
+    <div className="mt-1 text-sm">
+      {step === "asking" || step === "sending" ? (
+        <div role="group" aria-label={`${t.cancel}: ${title}`} className="flex flex-wrap gap-x-4 gap-y-1">
+          <p className="w-full">{fill(t.cancelConfirm, { n: booking.ticketCount })}</p>
+          <button type="button" disabled={step === "sending"} onClick={() => void cancel()} className={`${textButton} text-stamp-deep`}>
+            {t.cancelYes}
+          </button>
+          <button type="button" autoFocus disabled={step === "sending"} onClick={() => setStep("kept")} className={textButton}>
+            {t.cancelNo}
+          </button>
+        </div>
+      ) : (
+        <button type="button" autoFocus={step === "kept"} onClick={() => (setStep("asking"), setError(""))} className={textButton}>
+          {t.cancel}
+          <span className="sr-only">: {title}</span>
+        </button>
+      )}
+      <p role="alert" className="mt-1 text-stamp-deep empty:hidden">
+        {error}
+      </p>
+    </div>
   );
 }

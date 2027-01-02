@@ -166,7 +166,67 @@ class OrderFlowIntegrationTest {
         assertThat(awaitRecords("booking-events.DLT", key, 1).getFirst()).isEqualTo("this is not json");
     }
 
+    // ---- cancellations
+
+    @Test
+    void cancellation_releasesTickets_marksOrder_andEmitsCancelled() {
+        String bookingId = confirmedBooking();
+
+        cancel(bookingId);
+
+        assertThat(awaitResults(bookingId, 2).getLast()).contains("\"status\":\"CANCELLED\"");
+        assertThat(inventory.releases(bookingId)).isEqualTo(1);
+        assertThat(orderRepository.findByBookingId(bookingId).orElseThrow().getCancelledAt()).isNotNull();
+    }
+
+    // Delivered twice: the tickets are given back once, the answer is sent again
+    @Test
+    void sameCancellationTwice_releasesOnce_emitsAgain() {
+        String bookingId = confirmedBooking();
+
+        cancel(bookingId);
+        cancel(bookingId);
+
+        List<String> results = awaitResults(bookingId, 3);
+        assertThat(results.subList(1, 3)).allSatisfy(result -> assertThat(result).contains("\"status\":\"CANCELLED\""));
+        assertThat(inventory.releases(bookingId)).isEqualTo(1);
+    }
+
+    @Test
+    void cancellationWhileInventoryIsDown_isRetriedUntilItWorks() {
+        String bookingId = confirmedBooking();
+        inventory.answer(bookingId, 503, 500);
+
+        cancel(bookingId);
+
+        assertThat(awaitResults(bookingId, 2).getLast()).contains("\"status\":\"CANCELLED\"");
+        assertThat(inventory.releases(bookingId)).isEqualTo(3);
+    }
+
+    // A cancellation nobody can process waits for a person; its booking must not be rejected
+    @Test
+    void cancellationWithoutOrder_goesToItsDlt_andAnswersNothing() {
+        String bookingId = newBookingId();
+
+        cancel(bookingId);
+
+        assertThat(awaitRecords("booking-cancellations.DLT", bookingId, 1)).hasSize(1);
+        assertThat(inventory.releases(bookingId)).isZero();
+        assertThat(processedBookingRepository.findById(bookingId)).isEmpty();
+    }
+
     // ---- helpers
+
+    private String confirmedBooking() {
+        String bookingId = newBookingId();
+        send(bookingId, event(bookingId, 1L));
+        awaitResults(bookingId, 1);
+        return bookingId;
+    }
+
+    private void cancel(String bookingId) {
+        kafkaTemplate.send("booking-cancellations", bookingId, "{\"bookingId\":\"" + bookingId + "\"}");
+    }
 
     private void send(String key, String value) {
         kafkaTemplate.send("booking-events", key, value);
@@ -215,6 +275,7 @@ class OrderFlowIntegrationTest {
         private final HttpServer server;
         private final Map<String, Deque<Integer>> answers = new ConcurrentHashMap<>();
         private final Map<String, AtomicInteger> calls = new ConcurrentHashMap<>();
+        private final Map<String, AtomicInteger> releases = new ConcurrentHashMap<>();
 
         InventoryStub() {
             try {
@@ -227,8 +288,11 @@ class OrderFlowIntegrationTest {
             server.createContext("/api/v1/inventory", exchange -> {
                 String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
                 Matcher matcher = BOOKING_ID.matcher(body);
-                String bookingId = matcher.find() ? matcher.group(1) : "";
-                calls.computeIfAbsent(bookingId, id -> new AtomicInteger()).incrementAndGet();
+                String path = exchange.getRequestURI().getPath();
+                boolean release = exchange.getRequestMethod().equals("DELETE");
+                String bookingId = release ? path.substring(path.lastIndexOf('/') + 1)
+                        : matcher.find() ? matcher.group(1) : "";
+                (release ? releases : calls).computeIfAbsent(bookingId, id -> new AtomicInteger()).incrementAndGet();
                 Deque<Integer> planned = answers.get(bookingId);
                 Integer status = planned == null ? null : planned.poll();
                 int code = status == null ? 201 : status;
@@ -248,6 +312,11 @@ class OrderFlowIntegrationTest {
 
         int calls(String bookingId) {
             AtomicInteger count = calls.get(bookingId);
+            return count == null ? 0 : count.get();
+        }
+
+        int releases(String bookingId) {
+            AtomicInteger count = releases.get(bookingId);
             return count == null ? 0 : count.get();
         }
 

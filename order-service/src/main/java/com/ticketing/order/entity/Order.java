@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 @Entity
@@ -40,4 +41,8 @@ public class Order {
     // The booking this order came from; unique, so a booking never gets two orders
     @Column(name = "booking_id")
     private String bookingId;
+
+    // Set when the customer cancelled and the tickets went back
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
 }

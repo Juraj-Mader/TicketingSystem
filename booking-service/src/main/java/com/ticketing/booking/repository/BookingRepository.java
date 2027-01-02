@@ -30,4 +30,19 @@ public interface BookingRepository extends JpaRepository<Booking, String> {
             "WHERE b.id = :id AND b.status = com.ticketing.booking.entity.BookingStatus.PENDING")
     int finishPending(@Param("id") String id, @Param("status") BookingStatus status,
                       @Param("reason") RejectReason reason, @Param("now") Instant now);
+
+    // CONFIRMED → CANCELLING; returns 0 when another request was faster. Clears the persistence context, so
+    // the booking read afterwards is the changed one.
+    @Transactional
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE Booking b SET b.status = com.ticketing.booking.entity.BookingStatus.CANCELLING, b.updatedAt = :now " +
+            "WHERE b.id = :id AND b.status = com.ticketing.booking.entity.BookingStatus.CONFIRMED")
+    int startCancelling(@Param("id") String id, @Param("now") Instant now);
+
+    // CANCELLING → CANCELLED, once
+    @Transactional
+    @Modifying
+    @Query("UPDATE Booking b SET b.status = com.ticketing.booking.entity.BookingStatus.CANCELLED, b.updatedAt = :now " +
+            "WHERE b.id = :id AND b.status = com.ticketing.booking.entity.BookingStatus.CANCELLING")
+    int finishCancelling(@Param("id") String id, @Param("now") Instant now);
 }

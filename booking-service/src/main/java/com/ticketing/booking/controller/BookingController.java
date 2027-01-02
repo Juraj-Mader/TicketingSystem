@@ -42,6 +42,16 @@ public class BookingController {
         return bookingService.getBooking(jwt.getSubject(), bookingId);
     }
 
+    // 202: the tickets go back in the background, then the booking becomes CANCELLED. Asking again is harmless.
+    @PostMapping(produces = "application/json", path = "/booking/{bookingId}/cancellation")
+    public ResponseEntity<BookingResponse> cancelBooking(@AuthenticationPrincipal final Jwt jwt,
+                                                         @PathVariable("bookingId") final String bookingId) {
+        BookingResponse booking = bookingService.cancelBooking(jwt.getSubject(), bookingId);
+        return ResponseEntity.accepted()
+                .location(URI.create("/api/v1/booking/" + booking.getBookingId()))
+                .body(booking);
+    }
+
     // The caller's bookings, newest first ("My tickets"); size is capped at 50
     @GetMapping(produces = "application/json", path = "/booking")
     public BookingPage listBookings(@AuthenticationPrincipal final Jwt jwt,

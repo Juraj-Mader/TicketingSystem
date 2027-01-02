@@ -110,6 +110,9 @@ ticketing:
     booking:
       capacity: 5     # Bookings per user...
       period: 1m      # ...per minute (refills gradually: 1 token every 12 s)
+    booking-cancellations:   # POST /api/v1/booking/{id}/cancellation: its own bucket per user
+      capacity: 10
+      period: 1m
     booking-reads:    # GET /api/v1/booking/** (status, "my tickets"): its own bucket per user
       capacity: 60
       period: 1m

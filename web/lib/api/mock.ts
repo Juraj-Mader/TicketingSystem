@@ -15,6 +15,8 @@ import { rollForward } from "../upcoming";
 //   does once order-service has reserved the tickets (here: SETTLE_MS after it was created).
 // - The same rules: 1 to 10 tickets, an early "not enough tickets" check, the gateway's 5 bookings a
 //   minute (a bucket of 5 that refills one every 12 s), and SOLD_OUT if the seats went to an earlier booking.
+// - A cancelled booking is CANCELLING first and gives its seats back SETTLE_MS later. "The event has already
+//   started" can't happen here, because past events move on a year (lib/upcoming.ts).
 // - Settling is computed from the clock on every call, so a reload or a closed tab loses nothing.
 
 export const SETTLE_MS = 1_500;
@@ -24,10 +26,15 @@ const BUCKET_SIZE = 5;
 const REFILL_MS = 12_000; // one booking every 12 s = 5 a minute
 const MAX_PAGE_SIZE = 50;
 
+// What is stored: the booking, and when its cancellation was asked for
+interface StoredBooking extends BookingResponse {
+  cancelledAt?: number;
+}
+
 interface DemoState {
   version: 1;
   left: Record<number, number>; // tickets left per event id
-  bookings: BookingResponse[];
+  bookings: StoredBooking[];
   bucket: { tokens: number; updatedAt: number };
 }
 
@@ -39,6 +46,13 @@ export interface MockApiOptions {
 
 function problem(status: number, title: string, code: ProblemDetail["code"], detail?: string): ProblemDetail {
   return { type: "about:blank", title, status, code, detail };
+}
+
+// A stored booking the way the API answers it
+function answer(stored: StoredBooking): BookingResponse {
+  const booking = { ...stored };
+  delete booking.cancelledAt;
+  return booking;
 }
 
 function round2(value: number): number {
@@ -87,7 +101,7 @@ export function createMockApi({ storage, now = Date.now, catalogue }: MockApiOpt
     }
   };
 
-  // Settles every PENDING booking whose time has come, oldest first (like order-service's partition)
+  // Settles every PENDING or CANCELLING booking whose time has come, oldest first (like order-service's partition)
   const settle = (state: DemoState): boolean => {
     const time = now();
     let changed = false;
@@ -108,6 +122,13 @@ export function createMockApi({ storage, now = Date.now, catalogue }: MockApiOpt
       }
       changed = true;
     }
+    for (const booking of state.bookings) {
+      if (booking.status === "CANCELLING" && (booking.cancelledAt ?? 0) + SETTLE_MS <= time) {
+        booking.status = "CANCELLED";
+        state.left[booking.eventId] += booking.ticketCount;
+        changed = true;
+      }
+    }
     return changed;
   };
 
@@ -127,6 +148,14 @@ export function createMockApi({ storage, now = Date.now, catalogue }: MockApiOpt
   });
 
   const findEvent = (eventId: number) => catalogue.find((e) => e.eventId === eventId);
+
+  const findBooking = (state: DemoState, bookingId: string): StoredBooking => {
+    const booking = state.bookings.find((b) => b.bookingId === bookingId);
+    if (!booking) {
+      throw new ApiError(problem(404, "Booking not found", "BOOKING_NOT_FOUND", `Booking not found: ${bookingId}`));
+    }
+    return booking;
+  };
 
   // The gateway's bucket: refills gradually, one token every 12 s, at most 5
   const takeToken = (state: DemoState): number | null => {
@@ -215,11 +244,24 @@ export function createMockApi({ storage, now = Date.now, catalogue }: MockApiOpt
 
     async getBooking(bookingId) {
       const state = current();
-      const booking = state.bookings.find((b) => b.bookingId === bookingId);
-      if (!booking) {
-        throw new ApiError(problem(404, "Booking not found", "BOOKING_NOT_FOUND", `Booking not found: ${bookingId}`));
+      return answer(findBooking(state, bookingId));
+    },
+
+    async cancelBooking(bookingId) {
+      const state = current();
+      const booking = findBooking(state, bookingId);
+      if (booking.status === "PENDING" || booking.status === "REJECTED") {
+        throw new ApiError(
+          problem(409, "Booking can't be cancelled", "BOOKING_NOT_CANCELLABLE", `Booking ${bookingId} is ${booking.status}`),
+        );
       }
-      return { ...booking };
+      // Asking again changes nothing
+      if (booking.status === "CONFIRMED") {
+        booking.status = "CANCELLING";
+        booking.cancelledAt = now();
+        save(state);
+      }
+      return answer(booking);
     },
 
     async listBookings(page = 0, size = 20) {
@@ -228,7 +270,7 @@ export function createMockApi({ storage, now = Date.now, catalogue }: MockApiOpt
       const pageNumber = Math.max(Math.trunc(page) || 0, 0);
       const sorted = [...state.bookings].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
       const result: BookingPage = {
-        items: sorted.slice(pageNumber * pageSize, (pageNumber + 1) * pageSize).map((b) => ({ ...b })),
+        items: sorted.slice(pageNumber * pageSize, (pageNumber + 1) * pageSize).map(answer),
         page: pageNumber,
         size: pageSize,
         totalItems: sorted.length,

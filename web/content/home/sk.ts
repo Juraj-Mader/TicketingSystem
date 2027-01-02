@@ -24,8 +24,8 @@ const sk: HomeContent = {
         a: "Len na rezerváciu. Ukážka má jedného spoločného zákazníka, takže sa prihlásite jedným tlačidlom a bez hesla. Podujatia si pozriete aj bez prihlásenia.",
       },
       {
-        q: "Môžem dostať peniaze späť?",
-        a: "Nič tu neplatíte, takže niet čo vracať. Rezervácia sa zatiaľ nedá zrušiť.",
+        q: "Môžem rezerváciu zrušiť?",
+        a: "Áno, kým sa podujatie nezačne. V Mojich vstupenkách kliknite na Zrušiť rezerváciu a miesta sa vrátia do predaja. Nič tu neplatíte, takže niet čo vracať.",
       },
       {
         q: "Môžem vstupenku dať niekomu inému?",

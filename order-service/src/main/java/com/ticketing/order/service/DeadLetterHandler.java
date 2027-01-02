@@ -20,9 +20,11 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
-// Last stop for a booking-events message that can't be processed: it goes to booking-events.DLT for a
-// person to look at, and if it still names a booking, that booking is rejected (INVALID_REQUEST) so it
-// doesn't stay PENDING forever.
+// Last stop for a message that can't be processed: it goes to its topic's .DLT for a person to look at.
+// - booking-events: if it still names a booking, that booking is rejected (INVALID_REQUEST) so it doesn't
+//   stay PENDING forever;
+// - booking-cancellations: the booking stays CANCELLING. Its tickets may already be on sale again, so
+//   answering "still confirmed" could sell a seat twice.
 @Component
 @Slf4j
 public class DeadLetterHandler implements ConsumerRecordRecoverer {
@@ -38,8 +40,8 @@ public class DeadLetterHandler implements ConsumerRecordRecoverer {
     public DeadLetterHandler(KafkaTemplate<String, String> kafkaTemplate,
                              ProcessedBookingRepository processedBookingRepository, BookingResults bookingResults,
                              TransactionTemplate transaction, JsonMapper jsonMapper) {
-        // Publishes to booking-events.DLT, same partition, with the failure in the record headers.
-        // (Spring Kafka 4 would name it booking-events-dlt by default.)
+        // Publishes to <topic>.DLT, same partition, with the failure in the record headers.
+        // (Spring Kafka 4 would name it <topic>-dlt by default.)
         this.deadLetterPublisher = new DeadLetterPublishingRecoverer(kafkaTemplate,
                 (record, failure) -> new TopicPartition(record.topic() + DEAD_LETTER_SUFFIX, record.partition()));
         this.processedBookingRepository = processedBookingRepository;
@@ -51,9 +53,11 @@ public class DeadLetterHandler implements ConsumerRecordRecoverer {
     @Override
     public void accept(ConsumerRecord<?, ?> record, Exception failure) {
         deadLetterPublisher.accept(record, failure);
-        log.error("Booking event at {}-{}@{} sent to the dead-letter topic: {}",
+        log.error("Message at {}-{}@{} sent to the dead-letter topic: {}",
                 record.topic(), record.partition(), record.offset(), failure.getMessage());
-        readableBookingId(record.value()).ifPresent(this::rejectIfNotProcessed);
+        if (!CancellationService.BOOKING_CANCELLATIONS_TOPIC.equals(record.topic())) {
+            readableBookingId(record.value()).ifPresent(this::rejectIfNotProcessed);
+        }
     }
 
     private void rejectIfNotProcessed(String bookingId) {

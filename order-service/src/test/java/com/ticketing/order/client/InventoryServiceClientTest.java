@@ -133,6 +133,24 @@ class InventoryServiceClientTest {
         assertThatThrownBy(() -> client.reserve(1L, BOOKING_ID, 2L)).isInstanceOf(HttpClientErrorException.class);
     }
 
+    @Test
+    void release_deletesTheReservationWithServiceToken() {
+        inventoryStatus = 200;
+        client.release(7L, BOOKING_ID);
+
+        assertThat(inventoryMethod).isEqualTo("DELETE");
+        assertThat(inventoryPath).isEqualTo("/api/v1/inventory/event/7/reservations/" + BOOKING_ID);
+        assertThat(inventoryAuthorization).isEqualTo("Bearer service-token-1");
+    }
+
+    @Test
+    void release_notFoundOrServerError_throws() {
+        inventoryStatus = 404;
+        assertThatThrownBy(() -> client.release(7L, BOOKING_ID)).isInstanceOf(HttpClientErrorException.class);
+        inventoryStatus = 503;
+        assertThatThrownBy(() -> client.release(7L, BOOKING_ID)).isInstanceOf(HttpServerErrorException.class);
+    }
+
     private static void respond(HttpExchange exchange, int status, String body) throws IOException {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json");

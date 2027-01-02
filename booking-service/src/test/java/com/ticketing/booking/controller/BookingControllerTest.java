@@ -1,5 +1,6 @@
 package com.ticketing.booking.controller;
 
+import com.ticketing.booking.exception.CancellationRefusedException;
 import com.ticketing.booking.exception.ErrorCode;
 import com.ticketing.booking.exception.NotEnoughTicketsException;
 import com.ticketing.booking.exception.ResourceNotFoundException;
@@ -99,6 +100,31 @@ class BookingControllerTest {
         mockMvc.perform(get(URL + "/" + BOOKING_ID).with(demoUser()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("BOOKING_NOT_FOUND"));
+    }
+
+    @Test
+    void cancelBooking_returns202WithLocationAndCancelling() throws Exception {
+        when(bookingService.cancelBooking(KEYCLOAK_ID, BOOKING_ID)).thenReturn(response(BookingStatus.CANCELLING));
+
+        mockMvc.perform(post(URL + "/" + BOOKING_ID + "/cancellation").with(demoUser()))
+                .andExpect(status().isAccepted())
+                .andExpect(header().string("Location", URL + "/" + BOOKING_ID))
+                .andExpect(jsonPath("$.status").value("CANCELLING"));
+    }
+
+    @Test
+    void cancelBooking_eventStarted_returns409() throws Exception {
+        when(bookingService.cancelBooking(KEYCLOAK_ID, BOOKING_ID))
+                .thenThrow(new CancellationRefusedException(ErrorCode.EVENT_STARTED, "Event 1 has already started"));
+
+        mockMvc.perform(post(URL + "/" + BOOKING_ID + "/cancellation").with(demoUser()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("EVENT_STARTED"));
+    }
+
+    @Test
+    void cancelBooking_withoutToken_returns401() throws Exception {
+        mockMvc.perform(post(URL + "/" + BOOKING_ID + "/cancellation")).andExpect(status().isUnauthorized());
     }
 
     @Test

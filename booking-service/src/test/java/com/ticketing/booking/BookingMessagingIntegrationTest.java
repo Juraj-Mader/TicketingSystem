@@ -1,5 +1,6 @@
 package com.ticketing.booking;
 
+import com.ticketing.booking.client.InventoryServiceClient;
 import com.ticketing.booking.entity.Booking;
 import com.ticketing.booking.entity.BookingStatus;
 import com.ticketing.booking.entity.RejectReason;
@@ -7,7 +8,10 @@ import com.ticketing.booking.outbox.OutboxEvent;
 import com.ticketing.booking.outbox.OutboxEventRepository;
 import com.ticketing.booking.outbox.OutboxRelay;
 import com.ticketing.booking.repository.BookingRepository;
+import com.ticketing.booking.repository.CustomerRepository;
+import com.ticketing.booking.response.EventInventoryResponse;
 import com.ticketing.booking.service.BookingResultListener;
+import com.ticketing.booking.service.BookingService;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
@@ -20,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.testcontainers.junit.jupiter.Container;
@@ -30,6 +35,7 @@ import org.testcontainers.mysql.MySQLContainer;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -50,6 +56,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mockingDetails;
+import static org.mockito.Mockito.when;
 
 // The outbox relay publishes to a real Kafka, and results from order-service finish PENDING bookings
 // The relay is called by the tests themselves; retry pauses are short so an outage test runs quickly
@@ -221,6 +228,65 @@ class BookingMessagingIntegrationTest {
         Booking stored = bookingRepository.findById(booking.getId()).orElseThrow();
         assertThat(stored.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
         assertThat(stored.getReason()).isNull();
+    }
+
+    // ---- cancelling
+
+    @Autowired
+    private BookingService bookingService;
+
+    @Autowired
+    private CustomerRepository customerRepository;
+
+    @MockitoBean
+    private InventoryServiceClient inventoryServiceClient;
+
+    // The whole way on a real database: one message however often it is asked, then CANCELLED
+    @Test
+    void cancelling_writesOneMessage_andTheResultFinishesIt() {
+        Booking booking = bookingRepository.save(booking(BookingStatus.CONFIRMED));
+        String keycloakId = customerRepository.findById(1L).orElseThrow().getKeycloakId();
+        EventInventoryResponse event = new EventInventoryResponse();
+        event.setStartsAt(LocalDateTime.now().plusYears(1));
+        when(inventoryServiceClient.getInventory(1L)).thenReturn(event);
+
+        assertThat(bookingService.cancelBooking(keycloakId, booking.getId()).getStatus()).isEqualTo(BookingStatus.CANCELLING);
+        assertThat(bookingService.cancelBooking(keycloakId, booking.getId()).getStatus()).isEqualTo(BookingStatus.CANCELLING);
+
+        assertThat(outboxEventRepository.findAll()).singleElement().satisfies(row -> {
+            assertThat(row.getTopic()).isEqualTo("booking-cancellations");
+            assertThat(row.getAggregateId()).isEqualTo(booking.getId());
+        });
+        // A late copy of the first answer must not bring the ticket back
+        bookingResultListener.onResult(result(booking.getId(), "CONFIRMED", null));
+        assertThat(statusOf(booking)).isEqualTo(BookingStatus.CANCELLING);
+
+        bookingResultListener.onResult(result(booking.getId(), "CANCELLED", null));
+        assertThat(statusOf(booking)).isEqualTo(BookingStatus.CANCELLED);
+    }
+
+    // CANCELLED answers only a booking that is being cancelled
+    @Test
+    void cancelledResult_forOtherBookings_isIgnored() {
+        Booking pending = bookingRepository.save(pendingBooking());
+        Booking confirmed = bookingRepository.save(booking(BookingStatus.CONFIRMED));
+
+        bookingResultListener.onResult(result(pending.getId(), "CANCELLED", null));
+        bookingResultListener.onResult(result(confirmed.getId(), "CANCELLED", null));
+        bookingResultListener.onResult(result(pending.getId(), "CANCELLING", null));
+
+        assertThat(statusOf(pending)).isEqualTo(BookingStatus.PENDING);
+        assertThat(statusOf(confirmed)).isEqualTo(BookingStatus.CONFIRMED);
+    }
+
+    private BookingStatus statusOf(Booking booking) {
+        return bookingRepository.findById(booking.getId()).orElseThrow().getStatus();
+    }
+
+    private static Booking booking(BookingStatus status) {
+        Booking booking = pendingBooking();
+        booking.setStatus(status);
+        return booking;
     }
 
     @Test

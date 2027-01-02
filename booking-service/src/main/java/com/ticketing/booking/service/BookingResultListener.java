@@ -12,8 +12,8 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
-// Finishes PENDING bookings with order-service's answer. Idempotent: only PENDING changes, so a repeated
-// or late result is ignored.
+// Finishes PENDING and CANCELLING bookings with order-service's answer. Idempotent: CONFIRMED and REJECTED only
+// change a PENDING booking, CANCELLED only a CANCELLING one, so a repeated or late result is ignored.
 @Component
 @Slf4j
 public class BookingResultListener {
@@ -35,12 +35,15 @@ public class BookingResultListener {
             log.error("Unreadable booking result skipped: {}", e.getOriginalMessage());
             return;
         }
-        if (result.bookingId() == null || result.status() == null || result.status() == BookingStatus.PENDING) {
+        if (result.bookingId() == null || result.status() == null || result.status() == BookingStatus.PENDING
+                || result.status() == BookingStatus.CANCELLING) {
             log.error("Booking result without a booking id or a final status skipped: {}", payload);
             return;
         }
-        int updated = bookingRepository.finishPending(result.bookingId(), result.status(), result.reason(),
-                Instant.now().truncatedTo(ChronoUnit.MICROS));
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        int updated = result.status() == BookingStatus.CANCELLED
+                ? bookingRepository.finishCancelling(result.bookingId(), now)
+                : bookingRepository.finishPending(result.bookingId(), result.status(), result.reason(), now);
         if (updated == 1) {
             log.info("Booking {} is {}{}", result.bookingId(), result.status(),
                     result.reason() == null ? "" : " (" + result.reason() + ")");

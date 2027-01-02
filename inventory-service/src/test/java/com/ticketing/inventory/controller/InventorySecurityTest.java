@@ -88,6 +88,16 @@ class InventorySecurityTest {
         mockMvc.perform(reserve()).andExpect(status().isUnauthorized());
     }
 
+    // Giving tickets back is just as internal as taking them
+    @Test
+    void onlyService_canRelease() throws Exception {
+        String reservation = "/api/v1/inventory/event/1/reservations/0b6f6f62-4f7e-4c3a-9d0e-3c5b9a1d2e11";
+        mockMvc.perform(delete(reservation)).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete(reservation).with(tokenWithRoles("user"))).andExpect(status().isForbidden());
+        mockMvc.perform(delete(reservation).with(tokenWithRoles("admin"))).andExpect(status().isForbidden());
+        mockMvc.perform(delete(reservation).with(tokenWithRoles("service"))).andExpect(status().isNoContent());
+    }
+
     // Capacity changes are back-office only now that order-service reserves instead
     @Test
     void service_cannotChangeCapacityAnymore() throws Exception {

@@ -108,7 +108,7 @@ function Wait-BookingFinished($token, $bookingId) {
     $r = $null
     for ($i = 0; $i -lt 30; $i++) {
         $r = Invoke-Api GET "/api/v1/booking/$bookingId" $token
-        if ($r.Json.status -and $r.Json.status -ne "PENDING") { break }
+        if ($r.Json.status -and $r.Json.status -notin "PENDING", "CANCELLING") { break }
         Start-Sleep -Seconds 1
     }
     return $r
@@ -283,6 +283,21 @@ Test-Step "capacity dropped by exactly the booked tickets" {
         $after -eq $capacityBefore - 6
     Assert-Check "capacity dropped by exactly the booked tickets" $ok `
         "statuses: $($statuses -join ', '); capacity before $capacityBefore, after $after (expected 6 lower)"
+}
+
+# Cancelling gives the tickets back exactly once, also when it is asked twice
+Test-Step "cancelled booking returns its tickets once" {
+    if (-not $firstBooking) { Assert-Check "cancelled booking returns its tickets once" $false "no booking was accepted"; return }
+    $before = Get-EventCapacity $user
+    $first = Invoke-Api POST "/api/v1/booking/$firstBooking/cancellation" $user
+    $second = Invoke-Api POST "/api/v1/booking/$firstBooking/cancellation" $user
+    $final = (Wait-BookingFinished $user $firstBooking).Json.status
+    $after = Get-EventCapacity $user
+    Write-Host "     capacity of event 1: $before -> $after"
+    $ok = $first.Status -eq 202 -and $first.Json.status -eq "CANCELLING" -and $second.Status -eq 202 -and
+        $final -eq "CANCELLED" -and $after -eq $before + 2
+    Assert-Check "cancelled booking returns its tickets once" $ok ("statuses $($first.Status) and $($second.Status), " +
+        "booking $($first.Json.status) then $final; capacity before $before, after $after (expected 2 higher)")
 }
 
 Test-Step "unknown booking is 404" {

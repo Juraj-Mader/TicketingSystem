@@ -32,13 +32,18 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -73,6 +78,7 @@ class BookingServiceTest {
         // Runs the transaction block straight away, as a real transaction would
         when(transaction.execute(any())).thenAnswer(call ->
                 call.getArgument(0, TransactionCallback.class).doInTransaction(null));
+        doCallRealMethod().when(transaction).executeWithoutResult(any());
         when(bookingRepository.save(any(Booking.class))).thenAnswer(call -> call.getArgument(0));
         bookingService = new BookingService(customerRepository, inventoryServiceClient, bookingRepository,
                 outboxEventRepository, transaction, jsonMapper);
@@ -183,6 +189,79 @@ class BookingServiceTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BOOKING_NOT_FOUND);
     }
 
+    // ---- cancelling
+
+    @Test
+    void cancelBooking_confirmed_startsCancellingAndWritesOutboxRow() {
+        givenBooking(BookingStatus.CONFIRMED);
+        givenEventStartsIn(Duration.ofMinutes(5));
+        when(bookingRepository.startCancelling(eq("b-1"), any())).thenReturn(1);
+
+        bookingService.cancelBooking(KEYCLOAK_ID, "b-1");
+
+        ArgumentCaptor<OutboxEvent> outbox = ArgumentCaptor.forClass(OutboxEvent.class);
+        verify(outboxEventRepository).save(outbox.capture());
+        assertThat(outbox.getValue().getTopic()).isEqualTo("booking-cancellations");
+        assertThat(outbox.getValue().getType()).isEqualTo("CancellationRequested");
+        assertThat(outbox.getValue().getAggregateId()).isEqualTo("b-1");
+        assertThat(outbox.getValue().getPayload()).isEqualTo("{\"bookingId\":\"b-1\"}");
+    }
+
+    // Two clicks at the same moment: only the one that changed the status sends a message
+    @Test
+    void cancelBooking_otherRequestWasFaster_sendsNothing() {
+        givenBooking(BookingStatus.CONFIRMED);
+        givenEventStartsIn(Duration.ofMinutes(5));
+        when(bookingRepository.startCancelling(eq("b-1"), any())).thenReturn(0);
+
+        bookingService.cancelBooking(KEYCLOAK_ID, "b-1");
+
+        verifyNoInteractions(outboxEventRepository);
+    }
+
+    @Test
+    void cancelBooking_askedBefore_changesNothing() {
+        for (BookingStatus status : List.of(BookingStatus.CANCELLING, BookingStatus.CANCELLED)) {
+            givenBooking(status);
+
+            assertThat(bookingService.cancelBooking(KEYCLOAK_ID, "b-1").getStatus()).isEqualTo(status);
+        }
+        verify(bookingRepository, never()).startCancelling(any(), any());
+        verifyNoInteractions(outboxEventRepository, inventoryServiceClient);
+    }
+
+    @Test
+    void cancelBooking_pendingOrRejected_isRefused() {
+        for (BookingStatus status : List.of(BookingStatus.PENDING, BookingStatus.REJECTED)) {
+            givenBooking(status);
+
+            assertThatThrownBy(() -> bookingService.cancelBooking(KEYCLOAK_ID, "b-1"))
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BOOKING_NOT_CANCELLABLE);
+        }
+        verifyNoInteractions(outboxEventRepository);
+    }
+
+    @Test
+    void cancelBooking_eventStarted_isRefused() {
+        givenBooking(BookingStatus.CONFIRMED);
+        givenEventStartsIn(Duration.ofMinutes(-1));
+
+        assertThatThrownBy(() -> bookingService.cancelBooking(KEYCLOAK_ID, "b-1"))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.EVENT_STARTED);
+
+        verify(bookingRepository, never()).startCancelling(any(), any());
+        verifyNoInteractions(outboxEventRepository);
+    }
+
+    @Test
+    void cancelBooking_someoneElses_throwsBookingNotFound() {
+        when(customerRepository.findByKeycloakId(KEYCLOAK_ID)).thenReturn(Optional.of(customer()));
+        when(bookingRepository.findByIdAndCustomerId("b-2", 1L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> bookingService.cancelBooking(KEYCLOAK_ID, "b-2"))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BOOKING_NOT_FOUND);
+    }
+
     @Test
     void listBookings_newestFirstAndSizeCapped() {
         when(customerRepository.findByKeycloakId(KEYCLOAK_ID)).thenReturn(Optional.of(customer()));
@@ -210,6 +289,19 @@ class BookingServiceTest {
     }
 
     // helpers
+
+    private void givenBooking(BookingStatus status) {
+        Booking booking = booking("b-1");
+        booking.setStatus(status);
+        when(customerRepository.findByKeycloakId(KEYCLOAK_ID)).thenReturn(Optional.of(customer()));
+        when(bookingRepository.findByIdAndCustomerId("b-1", 1L)).thenReturn(Optional.of(booking));
+    }
+
+    private void givenEventStartsIn(Duration time) {
+        EventInventoryResponse event = inventory(100, "99.99");
+        event.setStartsAt(LocalDateTime.now(BookingService.VENUE_ZONE).plus(time));
+        when(inventoryServiceClient.getInventory(1L)).thenReturn(event);
+    }
 
     private static BookingRequest request(long eventId, long ticketCount) {
         return BookingRequest.builder().eventId(eventId).ticketCount(ticketCount).build();

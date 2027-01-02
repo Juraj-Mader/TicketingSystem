@@ -9,7 +9,7 @@ docker ps --format "table {{.Names}}\t{{.Status}}"
 ```
 
 `mysql`, `keycloak-mysql`, `lgtm` and the four services should say `healthy`; the rest only say `Up`.
-Then test everything end to end (about 75 seconds, makes 5 small bookings for event 1):
+Then test everything end to end (about 75 seconds, makes 5 small bookings for event 1 and cancels one of them):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\smoke-test.ps1
@@ -75,6 +75,23 @@ docker compose exec -T kafka-broker kafka-console-consumer --bootstrap-server ka
 
 Sending the message again doesn't help: the booking already has its answer. Fix the cause, then book again.
 
+### Bookings stay CANCELLING
+
+First check the same things as for PENDING above: usually something is down and it finishes by itself. If not, look for
+the booking in `booking-cancellations.DLT` (the command above, with that topic name). Its tickets may or may not be back
+already. This shows it, `released_at` is filled in when they are:
+
+```powershell
+Sql "select * from inventory.reservation where booking_id = '<booking id>'; select * from orders.orders where booking_id = '<booking id>';"
+```
+
+Fix the cause, then send the message again. Unlike a booking, a cancellation can safely be repeated, because tickets are
+given back only once:
+
+```powershell
+'<booking id>|{"bookingId":"<booking id>"}' | docker compose exec -T kafka-broker kafka-console-producer --bootstrap-server kafka-broker:29092 --topic booking-cancellations --property parse.key=true --property "key.separator=|"
+```
+
 ### Booking fails with 503
 
 - `INVENTORY_UNAVAILABLE`: booking-service got no usable answer from inventory-service. Its log says why
@@ -97,7 +114,7 @@ Bookings aren't affected.
 
 ### Requests are refused with 429
 
-The gateway's limits: 5 bookings a minute per user, and 60 catalogue reads a minute per IP address. Wait for the number
+The gateway's limits: 5 bookings and 10 cancellations a minute per user, and 60 catalogue reads a minute per IP address. Wait for the number
 of seconds in `Retry-After`. The limits are in `apigateway/src/main/resources/application.yml`.
 
 ### The website's contact form refuses every message
