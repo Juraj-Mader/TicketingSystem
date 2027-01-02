@@ -5,6 +5,7 @@ import com.ticketing.order.entity.RejectReason;
 import com.ticketing.order.event.BookingResult;
 import com.ticketing.order.outbox.OutboxEvent;
 import com.ticketing.order.outbox.OutboxEventRepository;
+import com.ticketing.order.outbox.OutboxTrace;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -19,10 +20,12 @@ public class BookingResults {
     public static final String BOOKING_RESULTS_TOPIC = "booking-results";
 
     private final OutboxEventRepository outboxEventRepository;
+    private final OutboxTrace outboxTrace;
     private final JsonMapper jsonMapper;
 
-    public BookingResults(OutboxEventRepository outboxEventRepository, JsonMapper jsonMapper) {
+    public BookingResults(OutboxEventRepository outboxEventRepository, OutboxTrace outboxTrace, JsonMapper jsonMapper) {
         this.outboxEventRepository = outboxEventRepository;
+        this.outboxTrace = outboxTrace;
         this.jsonMapper = jsonMapper;
     }
 
@@ -32,6 +35,7 @@ public class BookingResults {
                 .type("BookingResult")
                 .topic(BOOKING_RESULTS_TOPIC)
                 .payload(jsonMapper.writeValueAsString(new BookingResult(bookingId, outcome, reason)))
+                .traceparent(outboxTrace.current())
                 .createdAt(Instant.now().truncatedTo(ChronoUnit.MICROS))
                 .build());
     }

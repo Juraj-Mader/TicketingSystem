@@ -42,6 +42,10 @@ public class OutboxEvent {
     @Column(name = "payload")
     private String payload;
 
+    // Where the request that caused this message was in its trace (see OutboxTrace); null if it had none
+    @Column(name = "traceparent")
+    private String traceparent;
+
     @Column(name = "created_at")
     private Instant createdAt;
 

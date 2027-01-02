@@ -23,13 +23,16 @@ public class OutboxRelay {
 
     private final OutboxEventRepository repository;
     private final KafkaTemplate<String, String> kafkaTemplate;
+    private final OutboxTrace outboxTrace;
     private final TransactionTemplate transaction;
     private final int batchSize;
 
     public OutboxRelay(OutboxEventRepository repository, KafkaTemplate<String, String> kafkaTemplate,
-                       TransactionTemplate transaction, @Value("${outbox.relay.batch-size:100}") int batchSize) {
+                       OutboxTrace outboxTrace, TransactionTemplate transaction,
+                       @Value("${outbox.relay.batch-size:100}") int batchSize) {
         this.repository = repository;
         this.kafkaTemplate = kafkaTemplate;
+        this.outboxTrace = outboxTrace;
         // READ COMMITTED: the locking read below then locks only the rows it found, not the gap after them,
         // so new outbox rows (new bookings) never wait for a slow send while Kafka is down
         this.transaction = new TransactionTemplate(transaction.getTransactionManager());
@@ -45,8 +48,9 @@ public class OutboxRelay {
             int sent = 0;
             for (OutboxEvent event : batch) {
                 try {
-                    kafkaTemplate.send(event.getTopic(), event.getAggregateId(), event.getPayload())
-                            .get(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                    outboxTrace.resume(event.getTraceparent(), () ->
+                            kafkaTemplate.send(event.getTopic(), event.getAggregateId(), event.getPayload())
+                                    .get(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS));
                 } catch (Exception e) {
                     // Keep what was sent so far; the rest is tried again on the next run
                     log.warn("Outbox row {} not published yet: {}", event.getId(), e.getMessage());

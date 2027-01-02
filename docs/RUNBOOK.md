@@ -23,7 +23,7 @@ A container's logs are gone once it is recreated, for example after an update.
 |------|-----|
 | Logs of one service | `docker compose logs --tail 100 order-service` |
 | One booking everywhere | `docker compose logs booking-service order-service inventory-service \| Select-String "<booking id>"` |
-| One request across services | Copy the first id in the log line's `[trace-span]` part, then Grafana (http://localhost:3000) > Explore > Tempo |
+| One booking or request in one picture | Copy the first id in the `[trace-span]` part of any of its log lines, then Grafana (http://localhost:3000) > Explore > Tempo. A booking's trace runs from the gateway to its final status; a cancellation has its own |
 | Kafka messages | Kafka UI, http://localhost:8084 |
 | Refused logins and rights | Lines with `SECURITY` in the `api-gateway` log |
 

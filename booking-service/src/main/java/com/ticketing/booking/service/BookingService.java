@@ -12,6 +12,7 @@ import com.ticketing.booking.exception.NotEnoughTicketsException;
 import com.ticketing.booking.exception.ResourceNotFoundException;
 import com.ticketing.booking.outbox.OutboxEvent;
 import com.ticketing.booking.outbox.OutboxEventRepository;
+import com.ticketing.booking.outbox.OutboxTrace;
 import com.ticketing.booking.repository.BookingRepository;
 import com.ticketing.booking.repository.CustomerRepository;
 import com.ticketing.booking.request.BookingRequest;
@@ -47,6 +48,7 @@ public class BookingService {
     private final InventoryServiceClient inventoryServiceClient;
     private final BookingRepository bookingRepository;
     private final OutboxEventRepository outboxEventRepository;
+    private final OutboxTrace outboxTrace;
     private final TransactionTemplate transaction;
     private final JsonMapper jsonMapper;
 
@@ -54,12 +56,14 @@ public class BookingService {
                           final InventoryServiceClient inventoryServiceClient,
                           final BookingRepository bookingRepository,
                           final OutboxEventRepository outboxEventRepository,
+                          final OutboxTrace outboxTrace,
                           final TransactionTemplate transaction,
                           final JsonMapper jsonMapper) {
         this.customerRepository = customerRepository;
         this.inventoryServiceClient = inventoryServiceClient;
         this.bookingRepository = bookingRepository;
         this.outboxEventRepository = outboxEventRepository;
+        this.outboxTrace = outboxTrace;
         this.transaction = transaction;
         this.jsonMapper = jsonMapper;
     }
@@ -167,6 +171,7 @@ public class BookingService {
                 .type(type)
                 .topic(topic)
                 .payload(jsonMapper.writeValueAsString(message))
+                .traceparent(outboxTrace.current())
                 .createdAt(now)
                 .build();
     }
