@@ -40,8 +40,12 @@ client -> gateway -> booking -> Kafka -> order -> inventory
 3. The order service picks it up from Kafka and reserves the tickets in inventory.
 4. The result comes back through Kafka and the booking becomes `CONFIRMED` or `REJECTED`.
 
+A confirmed booking can be cancelled until the event starts (`POST /api/v1/booking/{id}/cancellation`). It
+goes the same way: the booking becomes `CANCELLING`, the order service gives the tickets back in inventory,
+and then it's `CANCELLED`.
+
 If Kafka is down, bookings wait in an outbox table and go out later. If a message arrives twice, the
-booking id stops it from taking tickets twice.
+booking id stops it from taking tickets, or giving them back, twice.
 
 | Folder              | What it does                                    |
 |---------------------|-------------------------------------------------|
@@ -100,16 +104,15 @@ stack up, `scripts/smoke-test.ps1` tests it end to end.
 
 ## What's missing
 
-Features:
+Feature:
 
-- Bookings can't be cancelled.
 - The website isn't connected to the backend. It can already read events from the gateway, but booking
   needs a real Keycloak login on the site.
 
 Technical limits:
 
 - Kafka still needs ZooKeeper, which Kafka 4 no longer supports.
-- Messages in the dead letter topic have to be checked by hand. Nothing sends them again.
+- Messages in the dead letter topics have to be checked by hand. Nothing sends them again.
 - The gateway counts rate limits in memory, so running several gateways would need a shared store like Redis.
 - One booking shows up as three separate traces, because the outbox doesn't pass the trace id on.
 - All services share one MySQL server, although each has its own schema and user.

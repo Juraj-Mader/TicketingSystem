@@ -24,8 +24,8 @@ const cs: HomeContent = {
         a: "Jen k rezervaci. Ukázka má jednoho společného zákazníka, takže se přihlásíte jedním tlačítkem a bez hesla. Akce si prohlédnete i bez přihlášení.",
       },
       {
-        q: "Můžu dostat peníze zpátky?",
-        a: "Nic tu neplatíte, takže není co vracet. Rezervaci zatím nejde zrušit.",
+        q: "Můžu rezervaci zrušit?",
+        a: "Ano, dokud akce nezačne. V Mých vstupenkách klikněte na Zrušit rezervaci a místa se vrátí do prodeje. Nic tu neplatíte, takže není co vracet.",
       },
       {
         q: "Můžu vstupenku dát někomu jinému?",

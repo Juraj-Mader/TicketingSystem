@@ -21,6 +21,15 @@ public class InventoryServiceClient {
     record ReservationRequest(String bookingId, Long tickets) {
     }
 
+    // Idempotent too: tickets that were already given back stay given back. Anything but a 2xx is thrown,
+    // and OrderErrorHandlerConfig decides whether Kafka retries it.
+    public void release(final Long eventId, final String bookingId) {
+        inventoryRestClient.delete()
+                .uri("/event/{eventId}/reservations/{bookingId}", eventId, bookingId)
+                .retrieve()
+                .toBodilessEntity();
+    }
+
     // Idempotent on inventory's side: asking again for the same booking never takes tickets twice
     public ReservationOutcome reserve(final Long eventId, final String bookingId, final Long tickets) {
         try {

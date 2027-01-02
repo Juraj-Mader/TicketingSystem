@@ -1,7 +1,7 @@
 package com.ticketing.order.service;
 
-// A booking-events message that can't be processed however often it is retried (unreadable JSON, a missing
-// field). The error handler sends it straight to booking-events.DLT.
+// A booking-events or booking-cancellations message that can't be processed however often it is retried (unreadable JSON, a missing
+// field). The error handler sends it straight to the topic's .DLT.
 public class InvalidBookingEventException extends RuntimeException {
 
     public InvalidBookingEventException(String message) {

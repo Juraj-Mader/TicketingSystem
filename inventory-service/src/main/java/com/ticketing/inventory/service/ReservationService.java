@@ -15,7 +15,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
-// Takes tickets for a booking exactly once, however often order-service asks
+// Takes tickets for a booking, and gives them back, exactly once, however often order-service asks
 @Service
 @Slf4j
 public class ReservationService {
@@ -48,6 +48,27 @@ public class ReservationService {
             // that is the answer, not "sold out".
             return existing(bookingId).orElseThrow(() -> e);
         }
+    }
+
+    // Gives the tickets of a cancelled booking back. Asking again changes nothing.
+    public void release(Long eventId, String bookingId) {
+        transaction.executeWithoutResult(status -> {
+            Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+            if (reservationRepository.markReleased(bookingId, eventId, now) == 0) {
+                if (!reservationRepository.existsByBookingIdAndEventId(bookingId, eventId)) {
+                    throw new ResourceNotFoundException(ErrorCode.RESERVATION_NOT_FOUND,
+                            "No reservation for booking " + bookingId + " and event " + eventId);
+                }
+                log.info("Booking {} already gave its tickets back, nothing returned again", bookingId);
+                return;
+            }
+            Long tickets = reservationRepository.findById(bookingId).orElseThrow().getTickets();
+            if (eventRepository.increaseCapacity(eventId, tickets) == 0) {
+                // Can't happen while every sold ticket has a reservation; the exception also undoes the mark
+                throw new IllegalStateException("Returning " + tickets + " tickets would exceed the total of event " + eventId);
+            }
+            log.info("Returned {} tickets of event {} from booking {}", tickets, eventId, bookingId);
+        });
     }
 
     private ReservationResult reserveOnce(Long eventId, String bookingId, Long tickets) {

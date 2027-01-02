@@ -56,6 +56,8 @@ export function createHttpApi({ baseUrl, fetch: fetchImpl = fetch, getToken }: H
     createBooking: (request: BookingRequest) =>
       call<BookingResponse>("/api/v1/booking", { method: "POST", body: JSON.stringify(request) }),
     getBooking: (bookingId) => call<BookingResponse>(`/api/v1/booking/${encodeURIComponent(bookingId)}`),
+    cancelBooking: (bookingId) =>
+      call<BookingResponse>(`/api/v1/booking/${encodeURIComponent(bookingId)}/cancellation`, { method: "POST" }),
     listBookings: (page = 0, size = 20) =>
       call<BookingPage>(`/api/v1/booking?page=${encodeURIComponent(page)}&size=${encodeURIComponent(size)}`),
   };

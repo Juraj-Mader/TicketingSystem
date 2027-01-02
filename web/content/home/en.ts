@@ -22,8 +22,8 @@ const en = {
         a: "Only for booking. This demo has one shared customer, so you sign in with a button and no password. You can browse events without signing in.",
       },
       {
-        q: "Can I get a refund?",
-        a: "You never pay anything here, so there's nothing to refund. Cancelling a booking isn't built yet.",
+        q: "Can I cancel a booking?",
+        a: "Yes, until the event starts. Open My tickets and choose Cancel booking, and the seats go back on sale. You never pay anything here, so there's nothing to refund.",
       },
       {
         q: "Can I give my ticket to someone else?",

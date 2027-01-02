@@ -30,7 +30,8 @@ export interface BookingRequest {
   ticketCount: number;
 }
 
-export type BookingStatus = "PENDING" | "CONFIRMED" | "REJECTED";
+// PENDING and CANCELLING are on their way to a final status
+export type BookingStatus = "PENDING" | "CONFIRMED" | "REJECTED" | "CANCELLING" | "CANCELLED";
 export type RejectReason = "SOLD_OUT" | "EVENT_NOT_FOUND" | "INVALID_REQUEST";
 
 // booking: BookingResponse (202 on POST, then GET /api/v1/booking/{id})
@@ -61,6 +62,8 @@ export type ErrorCode =
   | "BOOKING_NOT_FOUND"
   | "NOT_ENOUGH_TICKETS"
   | "CAPACITY_CONFLICT"
+  | "BOOKING_NOT_CANCELLABLE"
+  | "EVENT_STARTED"
   | "INVENTORY_UNAVAILABLE"
   | "RATE_LIMITED";
 
@@ -97,6 +100,8 @@ export interface TicketingApi {
   createBooking(request: BookingRequest): Promise<BookingResponse>;
   getBooking(bookingId: string): Promise<BookingResponse>;
   listBookings(page?: number, size?: number): Promise<BookingPage>;
+  // Only a confirmed booking, and only until its event starts. Answers CANCELLING; CANCELLED comes later.
+  cancelBooking(bookingId: string): Promise<BookingResponse>;
   // Mock only: forget this browser's demo bookings
   resetDemo?(): void;
 }

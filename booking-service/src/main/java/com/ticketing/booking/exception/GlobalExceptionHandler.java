@@ -24,6 +24,11 @@ public class GlobalExceptionHandler {
         return problem(ErrorCode.NOT_ENOUGH_TICKETS, ex.getMessage());
     }
 
+    @ExceptionHandler(CancellationRefusedException.class)
+    public ProblemDetail handleCancellationRefused(CancellationRefusedException ex) {
+        return problem(ex.getErrorCode(), ex.getMessage());
+    }
+
     // Inventory is unreachable, answers with an error of its own (5xx) or refuses us: the same to the customer.
     // "Event not found" is a real answer and is handled in InventoryServiceClient.
     @ExceptionHandler(RestClientException.class)

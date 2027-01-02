@@ -17,12 +17,14 @@ import static org.springframework.cloud.gateway.server.mvc.filter.CircuitBreaker
 import static org.springframework.cloud.gateway.server.mvc.handler.HandlerFunctions.http;
 import static org.springframework.web.servlet.function.RequestPredicates.GET;
 import static org.springframework.web.servlet.function.RequestPredicates.POST;
+import static org.springframework.web.servlet.function.RequestPredicates.path;
 
-// Booking has two limits per user: few bookings (POST), many status reads (GET), each with its own bucket
+// Booking has three limits per user, each with its own bucket: few bookings, some cancellations, many status reads
 @Configuration
 public class BookingRouteConfig {
 
     private static final String PATH = "/api/v1/booking/**";
+    private static final String CANCELLATION_PATH = "/api/v1/booking/{bookingId}/cancellation";
 
     @Value("${BOOKING_SERVICE_URL:http://localhost:8081}")
     private String bookingServiceUrl;
@@ -32,6 +34,12 @@ public class BookingRouteConfig {
 
     @Value("${ticketing.rate-limit.booking.period}")
     private Duration bookingPeriod;
+
+    @Value("${ticketing.rate-limit.booking-cancellations.capacity}")
+    private long cancellationsCapacity;
+
+    @Value("${ticketing.rate-limit.booking-cancellations.period}")
+    private Duration cancellationsPeriod;
 
     @Value("${ticketing.rate-limit.booking-reads.capacity}")
     private long readsCapacity;
@@ -43,9 +51,19 @@ public class BookingRouteConfig {
     @Bean
     public RouterFunction<ServerResponse> bookingServiceRoute() {
         return GatewayRouterFunctions.route("booking-service")
-                .route(POST(PATH), http())
+                .route(POST(PATH).and(path(CANCELLATION_PATH).negate()), http())
                 .before(uri(bookingServiceUrl))
                 .filter(limit("Booking", bookingCapacity, bookingPeriod, perUser("booking-post")))
+                .filter(circuitBreaker("bookingServiceCircuitBreaker", URI.create("forward:/fallbackRoute")))
+                .build();
+    }
+
+    @Bean
+    public RouterFunction<ServerResponse> bookingCancellationsRoute() {
+        return GatewayRouterFunctions.route("booking-service-cancellations")
+                .route(POST(CANCELLATION_PATH), http())
+                .before(uri(bookingServiceUrl))
+                .filter(limit("Cancellation", cancellationsCapacity, cancellationsPeriod, perUser("booking-cancel")))
                 .filter(circuitBreaker("bookingServiceCircuitBreaker", URI.create("forward:/fallbackRoute")))
                 .build();
     }

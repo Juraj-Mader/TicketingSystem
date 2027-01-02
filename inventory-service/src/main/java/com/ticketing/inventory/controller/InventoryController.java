@@ -53,6 +53,14 @@ public class InventoryController {
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK).body(result.reservation());
     }
 
+    // order-service gives back the tickets of a cancelled booking: 204, also when they were returned earlier
+    @DeleteMapping("/inventory/event/{eventId}/reservations/{bookingId}")
+    public ResponseEntity<Void> release(@PathVariable("eventId") Long eventId,
+                                        @PathVariable("bookingId") String bookingId) {
+        reservationService.release(eventId, bookingId);
+        return ResponseEntity.noContent().build();
+    }
+
     // Back office: sets how many tickets the event has in all. Sold tickets stay sold, so the tickets left
     // move by the same amount. Sending the same request again changes nothing.
     @PutMapping(path = "/inventory/event/{eventId}/capacity", consumes = "application/json")

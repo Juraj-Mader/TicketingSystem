@@ -5,6 +5,8 @@ import com.ticketing.booking.entity.Booking;
 import com.ticketing.booking.entity.BookingStatus;
 import com.ticketing.booking.entity.Customer;
 import com.ticketing.booking.event.BookingRequested;
+import com.ticketing.booking.event.CancellationRequested;
+import com.ticketing.booking.exception.CancellationRefusedException;
 import com.ticketing.booking.exception.ErrorCode;
 import com.ticketing.booking.exception.NotEnoughTicketsException;
 import com.ticketing.booking.exception.ResourceNotFoundException;
@@ -25,6 +27,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
@@ -34,6 +38,9 @@ import java.util.UUID;
 public class BookingService {
 
     public static final String BOOKING_EVENTS_TOPIC = "booking-events";
+    public static final String BOOKING_CANCELLATIONS_TOPIC = "booking-cancellations";
+    // Events start at the venue's local time; every venue is in Slovakia or Czechia
+    static final ZoneId VENUE_ZONE = ZoneId.of("Europe/Bratislava");
     static final int MAX_PAGE_SIZE = 50;
 
     private final CustomerRepository customerRepository;
@@ -87,7 +94,8 @@ public class BookingService {
         // The booking and the message about it are saved together or not at all
         Booking saved = transaction.execute(status -> {
             Booking stored = bookingRepository.save(booking);
-            outboxEventRepository.save(outboxEvent(stored, now));
+            outboxEventRepository.save(outboxEvent("BookingRequested", BOOKING_EVENTS_TOPIC, stored.getId(),
+                    bookingRequested(stored), now));
             return stored;
         });
         log.info("Booking {} saved as PENDING for event {}, tickets: {}",
@@ -103,6 +111,36 @@ public class BookingService {
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.BOOKING_NOT_FOUND, "Booking not found: " + bookingId));
     }
 
+    // Starts cancelling a confirmed booking; order-service gives the tickets back and the booking becomes
+    // CANCELLED (see BookingResultListener). Only whole bookings, and only until the event starts.
+    public BookingResponse cancelBooking(final String keycloakId, final String bookingId) {
+        BookingResponse booking = getBooking(keycloakId, bookingId);
+        if (booking.getStatus() == BookingStatus.CANCELLING || booking.getStatus() == BookingStatus.CANCELLED) {
+            return booking;   // asked before: a second click changes nothing
+        }
+        if (booking.getStatus() != BookingStatus.CONFIRMED) {
+            throw new CancellationRefusedException(ErrorCode.BOOKING_NOT_CANCELLABLE,
+                    "Booking " + bookingId + " is " + booking.getStatus() + ", only confirmed bookings can be cancelled");
+        }
+        // Before the transaction, so no database connection waits on this HTTP call
+        EventInventoryResponse event = inventoryServiceClient.getInventory(booking.getEventId());
+        if (!event.getStartsAt().isAfter(LocalDateTime.now(VENUE_ZONE))) {
+            throw new CancellationRefusedException(ErrorCode.EVENT_STARTED,
+                    "Event " + booking.getEventId() + " has already started");
+        }
+
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        // The new status and the message about it are saved together or not at all
+        transaction.executeWithoutResult(status -> {
+            if (bookingRepository.startCancelling(bookingId, now) == 1) {
+                outboxEventRepository.save(outboxEvent("CancellationRequested", BOOKING_CANCELLATIONS_TOPIC, bookingId,
+                        new CancellationRequested(bookingId), now));
+                log.info("Booking {} is CANCELLING", bookingId);
+            }
+        });
+        return getBooking(keycloakId, bookingId);
+    }
+
     public BookingPage listBookings(final String keycloakId, final int page, final int size) {
         int pageNumber = Math.max(page, 0);
         int pageSize = Math.clamp(size, 1, MAX_PAGE_SIZE);
@@ -112,18 +150,22 @@ public class BookingService {
                 .orElseGet(() -> BookingPage.builder().items(List.of()).page(pageNumber).size(pageSize).build());
     }
 
-    private OutboxEvent outboxEvent(final Booking booking, final Instant now) {
-        BookingRequested message = BookingRequested.builder()
+    private static BookingRequested bookingRequested(final Booking booking) {
+        return BookingRequested.builder()
                 .bookingId(booking.getId())
                 .customerId(booking.getCustomerId())
                 .eventId(booking.getEventId())
                 .ticketCount(booking.getTicketCount())
                 .totalPrice(booking.getTotalPrice())
                 .build();
+    }
+
+    private OutboxEvent outboxEvent(final String type, final String topic, final String bookingId,
+                                    final Object message, final Instant now) {
         return OutboxEvent.builder()
-                .aggregateId(booking.getId())
-                .type("BookingRequested")
-                .topic(BOOKING_EVENTS_TOPIC)
+                .aggregateId(bookingId)
+                .type(type)
+                .topic(topic)
                 .payload(jsonMapper.writeValueAsString(message))
                 .createdAt(now)
                 .build();

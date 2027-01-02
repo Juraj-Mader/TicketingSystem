@@ -73,6 +73,32 @@ class BookingRateLimitTest {
                 .andExpect(result -> assertThat(result.getResponse().getStatus()).isNotIn(401, 403, 429));
     }
 
+    // Having booked a lot must not stop anyone from cancelling, and cancelling has a limit of its own
+    @Test
+    void cancellations_haveTheirOwnBucket() throws Exception {
+        mockMvc.perform(booking("user-e"));
+        mockMvc.perform(booking("user-e"));
+        mockMvc.perform(booking("user-e")).andExpect(status().isTooManyRequests());
+
+        for (int i = 0; i < 10; i++) {
+            mockMvc.perform(cancellation("user-e"))
+                    .andExpect(result -> assertThat(result.getResponse().getStatus()).isNotIn(401, 403, 404, 429));
+        }
+        mockMvc.perform(cancellation("user-e"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "6"))
+                .andExpect(jsonPath("$.detail").value("Cancellation limit reached: 10 per 60 s"));
+    }
+
+    @Test
+    void cancellation_withoutToken_returns401() throws Exception {
+        mockMvc.perform(post("/api/v1/booking/b-1/cancellation")).andExpect(status().isUnauthorized());
+    }
+
+    private static RequestBuilder cancellation(String userId) {
+        return post("/api/v1/booking/0b6f6f62-4f7e-4c3a-9d0e-3c5b9a1d2e11/cancellation").with(userToken(userId));
+    }
+
     // Each test uses its own user ids: the buckets live as long as the Spring context, which tests share
     private static RequestBuilder booking(String userId) {
         return post("/api/v1/booking")

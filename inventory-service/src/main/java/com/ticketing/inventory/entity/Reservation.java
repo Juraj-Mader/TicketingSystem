@@ -30,4 +30,8 @@ public class Reservation {
 
     @Column(name = "created_at")
     private Instant createdAt;
+
+    // Set when the booking was cancelled and its tickets went back on sale
+    @Column(name = "released_at")
+    private Instant releasedAt;
 }

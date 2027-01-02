@@ -22,10 +22,11 @@ import org.hibernate.exception.JDBCConnectionException;
 import java.sql.SQLRecoverableException;
 import java.sql.SQLTransientException;
 
-// How the booking-events listener handles failures (Spring Boot gives this bean to the listener container):
+// How the booking-events and booking-cancellations listeners handle failures (Spring Boot gives this bean to
+// the listener containers):
 // - an outage (inventory down or slow, our token refused, the database unreachable) is retried with a growing
-//   pause, 1 s up to 30 s, until it passes: the booking stays PENDING meanwhile, and reservations are
-//   idempotent, so the retries are safe;
+//   pause, 1 s up to 30 s, until it passes: the booking stays PENDING (or CANCELLING) meanwhile, and
+//   inventory's calls are idempotent, so the retries are safe;
 // - an invalid message goes straight to the dead-letter topic (DeadLetterHandler);
 // - anything else gets 6 attempts, then the dead-letter topic.
 @Configuration

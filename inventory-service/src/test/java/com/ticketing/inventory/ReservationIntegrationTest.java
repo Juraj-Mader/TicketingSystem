@@ -147,6 +147,67 @@ class ReservationIntegrationTest {
         assertThat(reservationRepository.count()).isEqualTo(20);
     }
 
+    // ---- giving tickets back
+
+    @Test
+    void release_returnsTheTicketsOnce() {
+        String bookingId = newBookingId();
+        reservationService.reserve(1L, bookingId, 3L);
+
+        reservationService.release(1L, bookingId);
+        reservationService.release(1L, bookingId);
+
+        assertThat(leftCapacity()).isEqualTo(22000L);
+        assertThat(reservationRepository.findById(bookingId).orElseThrow().getReleasedAt()).isNotNull();
+    }
+
+    @Test
+    void release_sameBookingInParallel_returnsTheTicketsOnce() throws Exception {
+        String bookingId = newBookingId();
+        reservationService.reserve(1L, bookingId, 3L);
+
+        runInParallel(10, () -> {
+            reservationService.release(1L, bookingId);
+            return true;
+        });
+
+        assertThat(leftCapacity()).isEqualTo(22000L);
+    }
+
+    // A late copy of the booking message arrives after the cancellation: no tickets are taken again
+    @Test
+    void reserve_afterRelease_takesNothing() {
+        String bookingId = newBookingId();
+        reservationService.reserve(1L, bookingId, 3L);
+        reservationService.release(1L, bookingId);
+
+        assertThat(reservationService.reserve(1L, bookingId, 3L).created()).isFalse();
+        assertThat(leftCapacity()).isEqualTo(22000L);
+    }
+
+    @Test
+    void release_unknownBookingOrOtherEvent_throwsNotFoundAndReturnsNothing() {
+        String bookingId = newBookingId();
+        reservationService.reserve(1L, bookingId, 3L);
+
+        assertThatThrownBy(() -> reservationService.release(1L, newBookingId())).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> reservationService.release(2L, bookingId)).isInstanceOf(ResourceNotFoundException.class);
+
+        assertThat(leftCapacity()).isEqualTo(21997L);
+    }
+
+    // If the seats can't be returned, the reservation must not stay marked as released
+    @Test
+    void release_aboveTheTotal_changesNothing() {
+        String bookingId = newBookingId();
+        reservationService.reserve(1L, bookingId, 3L);
+        setLeftCapacity(eventRepository.findById(1L).orElseThrow().getTotalCapacity());
+
+        assertThatThrownBy(() -> reservationService.release(1L, bookingId)).isInstanceOf(IllegalStateException.class);
+
+        assertThat(reservationRepository.findById(bookingId).orElseThrow().getReleasedAt()).isNull();
+    }
+
     // Starts every call at the same moment and returns what they returned (an exception fails the test)
     private static <T> List<T> runInParallel(int calls, Callable<T> call) throws Exception {
         ExecutorService executor = Executors.newFixedThreadPool(calls);

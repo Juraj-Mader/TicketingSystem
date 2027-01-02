@@ -19,4 +19,12 @@ public interface ReservationRepository extends JpaRepository<Reservation, String
             "VALUES (:bookingId, :eventId, :tickets, :createdAt)", nativeQuery = true)
     void insert(@Param("bookingId") String bookingId, @Param("eventId") Long eventId,
                 @Param("tickets") Long tickets, @Param("createdAt") Instant createdAt);
+
+    // Marks the tickets as given back, once: returns 0 when that already happened or there is no such reservation
+    @Modifying
+    @Query("UPDATE Reservation r SET r.releasedAt = :now " +
+            "WHERE r.bookingId = :bookingId AND r.eventId = :eventId AND r.releasedAt IS NULL")
+    int markReleased(@Param("bookingId") String bookingId, @Param("eventId") Long eventId, @Param("now") Instant now);
+
+    boolean existsByBookingIdAndEventId(String bookingId, Long eventId);
 }

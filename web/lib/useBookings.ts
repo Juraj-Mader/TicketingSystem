@@ -14,7 +14,7 @@ export function announceBookingsChanged() {
   window.dispatchEvent(new Event(BOOKINGS_CHANGED));
 }
 
-// The visitor's newest bookings for the hooks, without rejected ones. Empty when signed out or unknown.
+// The visitor's newest bookings for the hooks, without rejected and cancelled ones. Empty when signed out or unknown.
 export function useHungBookings(): BookingResponse[] {
   const signedIn = useDemoSession();
   const [bookings, setBookings] = useState<BookingResponse[]>([]);
@@ -24,7 +24,7 @@ export function useHungBookings(): BookingResponse[] {
     const refresh = () => {
       getApi()
         .listBookings(0, 2 * HOOKS)
-        .then((page) => alive && setBookings(page.items.filter((b) => b.status !== "REJECTED").slice(0, HOOKS)))
+        .then((page) => alive && setBookings(page.items.filter((b) => b.status !== "REJECTED" && b.status !== "CANCELLED").slice(0, HOOKS)))
         .catch(() => alive && setBookings([]));
     };
     refresh();
