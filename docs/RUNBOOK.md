@@ -114,8 +114,8 @@ Bookings aren't affected.
 
 ### Requests are refused with 429
 
-The gateway's limits: 5 bookings and 10 cancellations a minute per user, and 60 catalogue reads a minute per IP address. Wait for the number
-of seconds in `Retry-After`. The limits are in `apigateway/src/main/resources/application.yml`.
+The gateway's limits per minute: 5 bookings, 10 cancellations and 60 booking reads per user, and 60 catalogue reads per
+IP address. Wait for the number of seconds in `Retry-After`. The limits are in `apigateway/src/main/resources/application.yml`.
 
 ### The website's contact form refuses every message
 

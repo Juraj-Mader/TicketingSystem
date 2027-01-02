@@ -92,7 +92,7 @@ const en = {
     items: [
       { title: "A short PENDING window", text: "A booking is accepted before its seats are reserved, so clients poll for the result. Usually well under a second." },
       { title: "One MySQL server", text: "Each service has its own schema and user, but they share one server. Production would split them." },
-      { title: "Dead letters reject the booking", text: "An unreadable event is parked for a person to inspect; nothing replays it automatically." },
+      { title: "Dead letters wait for a person", text: "A message that can't be processed is parked for someone to inspect; nothing replays it automatically." },
       { title: "Rate limits in memory", text: "Each gateway instance counts on its own. Several instances would need a shared store such as Redis." },
     ],
   },
