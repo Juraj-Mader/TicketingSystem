@@ -2,13 +2,10 @@ import type { HoodContent } from "./en";
 
 const sk: HoodContent = {
   meta: {
-    title: "Pod kapotou",
     description:
       "Ako backend Perfory v Jave spracuje rezerváciu. Spring Boot, Kafka, Keycloak a MySQL.",
   },
   intro: {
-    kicker: "Pod kapotou",
-    title: "Ako funguje backend.",
     lead: "Backend som napísal v Jave, aby som sa naučil, ako spolu komunikujú mikroslužby. Tu si pozriete, čo sa deje s rezerváciou a čo sa stane, keď niečo vypadne.",
     github: "Zdrojový kód na GitHube",
     stats: [
@@ -20,20 +17,8 @@ const sk: HoodContent = {
     demoNote: "Tento web zatiaľ nie je napojený na backend. Beží na ukážkových dátach vo vašom prehliadači a platia v ňom rovnaké pravidlá.",
   },
   architecture: {
-    kicker: "Architektúra",
-    title: "Jeden vstup do systému.",
+    title: "Jeden vstup do systému",
     lead: "Zvonku je dostupná len brána. Keď služby potrebujú odpoveď hneď, volajú sa cez REST. Keď to môže počkať, posielajú si správy cez Kafku.",
-    swipe: "Potiahnite a uvidíte celý diagram.",
-    legendPath: "Cesta rezervácie",
-    legendOther: "Ostatné volania",
-    nodes: {
-      website: "Web",
-      keycloak: "Keycloak",
-      gateway: "API brána",
-      booking: "booking-service",
-      inventory: "inventory-service",
-      order: "order-service",
-    },
     captions: [
       { title: "API brána", text: "Overí každý token, uplatní roly a limity a je jediným verejným portom (8090)." },
       { title: "booking-service", text: "Uloží rezerváciu ako PENDING spolu s riadkom v outboxe a čaká na výsledok." },
@@ -42,8 +27,7 @@ const sk: HoodContent = {
     ],
   },
   flow: {
-    kicker: "Priebeh rezervácie",
-    title: "Čo sa stane po kliknutí na Rezervovať.",
+    title: "Čo sa stane po kliknutí na Rezervovať",
     steps: [
       "Web pošle rezerváciu na API bránu.",
       "Brána overí token (podpis, vydavateľa, publikum, rolu) a pošle ju ďalej službe rezervácií.",
@@ -55,7 +39,6 @@ const sk: HoodContent = {
       "Služba rezervácií označí rezerváciu ako CONFIRMED alebo REJECTED (s dôvodom). Web to uvidí zhruba do sekundy.",
     ],
     failuresTitle: "Keď niečo zlyhá",
-    failureColumns: { what: "Čo zlyhá", then: "Čo sa stane" },
     failures: [
       { what: "Kafka nebeží", then: "Rezervácie sa stále ukladajú ako PENDING; relé z outboxu ich pošle, keď je Kafka späť." },
       { what: "Inventár alebo databáza objednávok nebeží", then: "Služba objednávok skúša znova s rastúcou pauzou (1 s až 30 s), kým sa to nepodarí; rezervácia ostáva PENDING." },
@@ -65,8 +48,7 @@ const sk: HoodContent = {
     ],
   },
   security: {
-    kicker: "Bezpečnosť",
-    title: "Ako je to zabezpečené.",
+    title: "Ako je to zabezpečené",
     items: [
       { title: "Tokeny overené dvakrát", text: "JWT z Keycloaku sa overujú v bráne a znova v službe rezervácií a inventári: podpis, vydavateľ a publikum." },
       { title: "Roly a predvolené zamietnutie", text: "Každá cesta určuje rolu, ktorú potrebuje; čo nie je uvedené, je zamietnuté." },
@@ -78,11 +60,9 @@ const sk: HoodContent = {
     ],
   },
   api: {
-    kicker: "API a chyby",
-    title: "Endpointy a chyby.",
+    title: "Endpointy a chyby",
     lead: "Každá chyba má svoj kód a web podľa neho vyberie správu, ktorú uvidíte.",
     endpointsTitle: "Endpointy (všetky cez bránu)",
-    columns: { method: "Metóda", path: "Endpoint", what: "Čo robí", role: "Kto" },
     endpoints: [
       { method: "GET", path: "/api/v1/inventory/events", what: "Zoznam všetkých podujatí", role: "verejné" },
       { method: "GET", path: "/api/v1/inventory/event/{id}", what: "Jedno podujatie s voľnými miestami a cenou", role: "verejné" },
@@ -92,7 +72,6 @@ const sk: HoodContent = {
       { method: "PUT", path: "/api/v1/inventory/event/{id}/capacity", what: "Nastaviť celkovú kapacitu podujatia", role: "admin" },
     ],
     errorsTitle: "Chybové kódy",
-    errorColumns: { status: "Stav", code: "Kód", when: "Kedy" },
     errors: [
       { status: "400", code: "VALIDATION_FAILED", when: "Chýba podujatie alebo 0 či viac ako 10 vstupeniek" },
       { status: "404", code: "EVENT_NOT_FOUND · BOOKING_NOT_FOUND", when: "Podujatie neexistuje alebo rezervácia nie je vaša" },
@@ -102,14 +81,12 @@ const sk: HoodContent = {
     ],
   },
   stack: {
-    kicker: "Technológie",
     title: "Postavené na",
     backend: "Backend",
     web: "Tento web",
   },
   tradeoffs: {
-    kicker: "Kompromisy",
-    title: "Čo by sa dalo zlepšiť.",
+    title: "Čo by sa dalo zlepšiť",
     items: [
       { title: "Krátke okno PENDING", text: "Rezervácia je prijatá skôr, než sú miesta zarezervované, takže klienti sa na výsledok pýtajú. Zvyčajne to trvá oveľa menej ako sekundu." },
       { title: "Jeden server MySQL", text: "Každá služba má vlastnú schému a používateľa, ale zdieľajú jeden server. V produkcii by sa rozdelili." },
@@ -118,12 +95,6 @@ const sk: HoodContent = {
       { title: "Limity v pamäti", text: "Každá inštancia brány počíta sama. Viac inštancií by potrebovalo spoločné úložisko, napríklad Redis." },
       { title: "Tri trace na rezerváciu", text: "Relé z outboxu začínajú nové trace. Uloženie ID trace do riadku outboxu by ich spojilo." },
     ],
-  },
-  cta: {
-    title: "Chcete vidieť kód?",
-    text: "Všetko je na GitHube aj s krátkym návodom, ako si to spustiť.",
-    button: "Otvoriť na GitHube",
-    events: "Vyskúšať rezerváciu",
   },
 };
 

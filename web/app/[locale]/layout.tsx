@@ -4,10 +4,10 @@ import { getLocale } from "@/lib/locale";
 import { locales } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { I18nProvider } from "@/components/providers/I18nProvider";
-import { Header } from "@/components/layout/Header";
-import { Footer } from "@/components/layout/Footer";
+import { House } from "@/components/house/House";
+import { PaperFoot } from "@/components/layout/PaperFoot";
 import { ConsentManager } from "@/components/consent/ConsentManager";
-import { FallingTickets } from "@/components/motion/FallingTickets";
+import { getDemoCatalogue } from "@/content/demoCatalogue.server";
 import { site } from "@/content/site";
 import "../globals.css";
 
@@ -34,7 +34,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1E3A2B",
+  themeColor: "#0F1F1C",
 };
 
 export async function generateStaticParams() {
@@ -46,14 +46,11 @@ export default async function LocaleLayout({ children }: LayoutProps<"/[locale]"
   const messages = getMessages(locale);
   return (
     <html lang={locale} className={`${martian.variable} ${plex.variable}`}>
-      <body className="flex min-h-svh flex-col">
+      <body>
         <I18nProvider locale={locale} messages={messages}>
-          <FallingTickets />
-          <Header />
-          <main id="main" className="flex-1">
+          <House catalogue={await getDemoCatalogue()} footer={<PaperFoot m={messages} />}>
             {children}
-          </main>
-          <Footer locale={locale} m={messages} />
+          </House>
           <ConsentManager />
         </I18nProvider>
       </body>

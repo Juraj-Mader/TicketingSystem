@@ -55,6 +55,8 @@ On Vercel, set the root directory to `web`.
 
 ## Where things are
 
+- `components/house/` draws the theatre around every page: `House.tsx` has the signs and the paper, `engine.ts` the
+  camera and the curtain, and `art/` the drawings. `lib/house.ts` says which address is which room.
 - `app/` has the pages and the contact form's API
 - `content/` has the longer texts and events, `messages/` the short interface texts
 - `lib/` has the API clients, filters, cookie consent and security headers

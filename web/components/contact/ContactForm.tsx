@@ -19,7 +19,7 @@ const SITE_KEY =
   process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || (process.env.NODE_ENV === "production" ? "" : "1x00000000000000000000AA");
 
 const inputClass =
-  "mt-1.5 block w-full rounded-[10px] border border-line bg-surface px-3.5 py-3 text-ink shadow-[inset_0_1px_2px_rgba(20,35,25,.04)] outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-muted/60 focus:border-forest focus:shadow-[0_0_0_4px_rgba(30,58,43,.12)] aria-[invalid=true]:border-stamp-ink";
+  "mt-1.5 block w-full border border-line bg-surface px-3.5 py-3 text-ink outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-muted/60 focus:border-forest  aria-[invalid=true]:border-stamp-ink";
 
 function FieldShell({ id, label, error, children }: { id: string; label: string; error?: string; children: ReactNode }) {
   return (
@@ -115,7 +115,7 @@ export function ContactForm() {
             animate={reduce ? { opacity: 1 } : { clipPath: "inset(0 0 0% 0)" }}
             transition={{ duration: reduce ? 0.15 : 0.9, ease: [0.22, 1, 0.36, 1] }}
             role="status"
-            className="rounded-[16px] border border-line bg-surface p-8 text-center"
+            className=" border border-line bg-surface p-8 text-center"
           >
             <span className="mx-auto grid size-12 place-items-center rounded-full bg-forest text-surface">
               <Check aria-hidden className="size-6" />
@@ -138,7 +138,7 @@ export function ContactForm() {
             </div>
           </motion.div>
         ) : (
-          <motion.form key="form" noValidate onSubmit={submit} exit={{ opacity: 0 }} className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <motion.form key="form" noValidate onSubmit={submit} exit={{ opacity: 0 }} className="grid grid-cols-1 gap-5">
             <FieldShell id="contact-name" label={t.name} error={errorFor("name")}>
               <input
                 id="contact-name"
@@ -167,7 +167,7 @@ export function ContactForm() {
                 className={inputClass}
               />
             </FieldShell>
-            <div className="sm:col-span-2">
+            <div>
               <FieldShell id="contact-topic" label={t.topic} error={errorFor("topic")}>
                 <select
                   id="contact-topic"
@@ -185,7 +185,7 @@ export function ContactForm() {
                 </select>
               </FieldShell>
             </div>
-            <div className="sm:col-span-2">
+            <div>
               <FieldShell id="contact-message" label={t.message} error={errorFor("message")}>
                 <textarea
                   id="contact-message"
@@ -206,7 +206,7 @@ export function ContactForm() {
               <label htmlFor="contact-website">Website</label>
               <input id="contact-website" name="website" tabIndex={-1} autoComplete="off" value={values.website} onChange={(e) => set("website", e.target.value)} />
             </div>
-            <div className="sm:col-span-2">
+            <div>
               <label className="flex items-start gap-3 text-sm text-ink">
                 <input
                   id="contact-consent"
@@ -232,7 +232,7 @@ export function ContactForm() {
                 </p>
               )}
             </div>
-            <div className="sm:col-span-2">
+            <div>
               {SITE_KEY && (
                 <Turnstile
                   ref={turnstile}
@@ -247,7 +247,7 @@ export function ContactForm() {
                 />
               )}
             </div>
-            <div className="flex flex-col gap-3 sm:col-span-2 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <Button type="submit" arrow disabled={status === "sending"}>
                 {status === "sending" ? (
                   <span className="inline-flex items-center gap-2">

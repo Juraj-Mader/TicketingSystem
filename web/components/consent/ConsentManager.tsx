@@ -62,10 +62,10 @@ export function ConsentManager() {
             animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: 40 }}
             transition={reduce ? { duration: 0.15 } : { type: "spring", stiffness: 320, damping: 32 }}
-            className="fixed inset-x-3 bottom-3 z-[60] mx-auto max-w-3xl rounded-[20px] border border-line bg-surface/95 p-5 shadow-[0_30px_70px_-30px_rgba(20,35,25,.55)] backdrop-blur-md sm:inset-x-6 sm:bottom-6 sm:p-6"
+            className="fixed inset-x-3 bottom-3 z-[60] mx-auto max-w-3xl border border-line bg-surface/95 p-5 shadow-[0_30px_70px_-30px_rgba(20,35,25,.55)] sm:inset-x-6 sm:bottom-6 sm:p-6"
           >
             <div className="flex gap-4">
-              <span aria-hidden className="hidden size-11 shrink-0 place-items-center rounded-[12px] bg-sage text-forest sm:grid">
+              <span aria-hidden className="hidden size-11 shrink-0 place-items-center bg-sage text-forest sm:grid">
                 <Cookie className="size-5" />
               </span>
               <div className="min-w-0">
@@ -113,14 +113,14 @@ export function ConsentManager() {
           if (e.target === dialog.current) setPrefsOpen(false);
         }}
         aria-labelledby="prefs-title"
-        className="m-auto max-h-[calc(100dvh-2rem)] w-[min(40rem,calc(100vw-1.5rem))] overflow-visible bg-transparent p-0 backdrop:bg-ink/40 backdrop:backdrop-blur-sm"
+        className="m-auto max-h-[calc(100dvh-2rem)] w-[min(40rem,calc(100vw-1.5rem))] overflow-visible bg-transparent p-0 backdrop:bg-ink/60"
       >
         {prefsOpen && (
           <motion.div
             initial={reduce ? { opacity: 0 } : { opacity: 0, y: 24, scale: 0.98 }}
             animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
             transition={reduce ? { duration: 0.15 } : { type: "spring", stiffness: 360, damping: 32 }}
-            className="relative flex max-h-[calc(100dvh-2rem)] flex-col rounded-[20px] border border-line bg-surface shadow-[0_40px_80px_-30px_rgba(20,35,25,.5)]"
+            className="relative flex max-h-[calc(100dvh-2rem)] flex-col border border-line bg-surface shadow-[0_40px_80px_-30px_rgba(20,35,25,.5)]"
           >
             <div className="flex items-start justify-between gap-4 border-b border-line p-5 sm:p-6">
               <div>
@@ -129,7 +129,7 @@ export function ConsentManager() {
                 </h2>
                 <p className="mt-2 text-[0.92rem] text-muted">{t.prefsText}</p>
               </div>
-              <button type="button" onClick={() => setPrefsOpen(false)} aria-label={t.close} className={`grid size-9 shrink-0 place-items-center rounded-[10px] text-forest ${hover.quiet}`}>
+              <button type="button" onClick={() => setPrefsOpen(false)} aria-label={t.close} className={`grid size-9 shrink-0 place-items-center text-forest ${hover.quiet}`}>
                 <X aria-hidden className="size-5" />
               </button>
             </div>
@@ -141,7 +141,7 @@ export function ConsentManager() {
                   const on = fixed || draft[category as keyof ConsentChoices];
                   const id = `consent-${category}`;
                   return (
-                    <li key={category} className="rounded-[14px] border border-line bg-paper p-4">
+                    <li key={category} className=" border border-line bg-paper p-4">
                       <div className="flex items-start justify-between gap-4">
                         <div className="min-w-0">
                           <label htmlFor={id} className="font-display font-bold text-forest">

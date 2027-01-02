@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { pageMetadata } from "@/lib/seo";
-import { getLocale } from "@/lib/locale";
-import { getMessages } from "@/lib/messages";
-import { getLegalContent } from "@/content/legal";
 import { LegalPage } from "@/components/legal/LegalPage";
+import { getLegalContent } from "@/content/legal";
+import { getLocale } from "@/lib/locale";
+import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
@@ -13,6 +12,5 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Page() {
   const locale = await getLocale();
-  const legal = getLegalContent(locale);
-  return <LegalPage locale={locale} legal={legal} doc={legal.privacy} kicker={getMessages(locale).footer.legal} />;
+  return <LegalPage locale={locale} legal={getLegalContent(locale)} name="privacy" />;
 }

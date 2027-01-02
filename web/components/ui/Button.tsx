@@ -17,7 +17,7 @@ interface CommonProps {
 type LinkButtonProps = CommonProps & { href: string; external?: boolean } & Omit<ComponentProps<"a">, "href" | "children" | "className">;
 type NativeButtonProps = CommonProps & { href?: undefined } & Omit<ComponentProps<"button">, "children" | "className">;
 
-const base = `inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-[10px] font-medium disabled:pointer-events-none disabled:opacity-50 ${hover.solid}`;
+const base = `inline-flex select-none items-center justify-center gap-2 whitespace-nowrap font-medium disabled:pointer-events-none disabled:opacity-50 ${hover.solid}`;
 
 const variants: Record<Variant, string> = {
   primary: "bg-forest text-surface",
