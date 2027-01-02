@@ -12,7 +12,7 @@ const sk: HoodContent = {
       { value: "4", label: "služby v Spring Boote" },
       { value: "5", label: "tém v Kafke" },
       { value: "3", label: "databázové schémy" },
-      { value: "178", label: "automatických testov" },
+      { value: "181", label: "automatických testov" },
     ],
     demoNote: "Tento web zatiaľ nie je napojený na backend. Beží na ukážkových dátach vo vašom prehliadači a platia v ňom rovnaké pravidlá.",
   },
@@ -96,7 +96,6 @@ const sk: HoodContent = {
       { title: "Jeden server MySQL", text: "Každá služba má vlastnú schému a používateľa, ale zdieľajú jeden server. V produkcii by sa rozdelili." },
       { title: "Mŕtva správa zamietne rezerváciu", text: "Nečitateľná udalosť sa odloží, aby sa na ňu pozrel človek; nič ju automaticky neprehrá znova." },
       { title: "Limity v pamäti", text: "Každá inštancia brány počíta sama. Viac inštancií by potrebovalo spoločné úložisko, napríklad Redis." },
-      { title: "Tri trace na rezerváciu", text: "Relé z outboxu začínajú nové trace. Uloženie ID trace do riadku outboxu by ich spojilo." },
     ],
   },
 };

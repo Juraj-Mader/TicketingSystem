@@ -9,9 +9,12 @@ import com.ticketing.booking.outbox.OutboxEventRepository;
 import com.ticketing.booking.outbox.OutboxRelay;
 import com.ticketing.booking.repository.BookingRepository;
 import com.ticketing.booking.repository.CustomerRepository;
+import com.ticketing.booking.request.BookingRequest;
 import com.ticketing.booking.response.EventInventoryResponse;
 import com.ticketing.booking.service.BookingResultListener;
 import com.ticketing.booking.service.BookingService;
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.Tracer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
@@ -33,11 +36,13 @@ import org.testcontainers.kafka.ConfluentKafkaContainer;
 import org.testcontainers.mysql.MySQLContainer;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -166,6 +171,51 @@ class BookingMessagingIntegrationTest {
             kafkaBack.countDown();
             executor.shutdownNow();
         }
+    }
+
+    // ---- tracing
+
+    @Autowired
+    private Tracer tracer;
+
+    // Two bookings published in one run: each message stays in the trace of the request that made it
+    @Test
+    void publishBatch_continuesEachBookingsOwnTrace() {
+        String topic = "relay-trace-" + UUID.randomUUID();
+        String firstTrace = "4bf92f3577b34da6a3ce929d0e0e4736";
+        String secondTrace = "0af7651916cd43dd8448eb211c80319c";
+        outboxEventRepository.save(tracedOutbox(topic, "booking-1", "00-" + firstTrace + "-00f067aa0ba902b7-01"));
+        outboxEventRepository.save(tracedOutbox(topic, "booking-2", "00-" + secondTrace + "-b7ad6b7169203331-01"));
+        outboxEventRepository.save(outbox(topic, "booking-3", "{}", null));   // saved before the column existed
+
+        assertThat(outboxRelay.publishBatch()).isEqualTo(3);
+
+        Map<String, String> traces = new HashMap<>();
+        readAll(topic, 3).forEach(message -> traces.put(message.key(), traceId(message)));
+        assertThat(traces).containsEntry("booking-1", firstTrace).containsEntry("booking-2", secondTrace);
+        assertThat(traces.get("booking-3")).isNotIn(firstTrace, secondTrace);
+    }
+
+    @Test
+    void createBooking_savesTheRequestsTraceOnTheOutboxRow() {
+        EventInventoryResponse event = new EventInventoryResponse();
+        event.setCapacity(100L);
+        event.setTicketPrice(new BigDecimal("99.99"));
+        when(inventoryServiceClient.getInventory(1L)).thenReturn(event);
+        String keycloakId = customerRepository.findById(1L).orElseThrow().getKeycloakId();
+        BookingRequest request = new BookingRequest();
+        request.setEventId(1L);
+        request.setTicketCount(2L);
+
+        Span span = tracer.nextSpan().name("test request").start();
+        try (Tracer.SpanInScope scope = tracer.withSpan(span)) {
+            bookingService.createBooking(keycloakId, request);
+        } finally {
+            span.end();
+        }
+
+        assertThat(outboxEventRepository.findAll()).singleElement().satisfies(row ->
+                assertThat(row.getTraceparent()).startsWith("00-" + span.context().traceId() + "-" + span.context().spanId()));
     }
 
     // ---- results from order-service
@@ -303,6 +353,17 @@ class BookingMessagingIntegrationTest {
     private static OutboxEvent outbox(String topic, String key, String payload, Instant publishedAt) {
         return OutboxEvent.builder().aggregateId(key).type("BookingRequested").topic(topic).payload(payload)
                 .createdAt(Instant.now().truncatedTo(ChronoUnit.MICROS)).publishedAt(publishedAt).build();
+    }
+
+    private static OutboxEvent tracedOutbox(String topic, String key, String traceparent) {
+        OutboxEvent row = outbox(topic, key, "{}", null);
+        row.setTraceparent(traceparent);
+        return row;
+    }
+
+    // The trace id is the second part of the traceparent header
+    private static String traceId(ConsumerRecord<String, String> message) {
+        return new String(message.headers().lastHeader("traceparent").value(), StandardCharsets.UTF_8).split("-")[1];
     }
 
     private static Booking pendingBooking() {

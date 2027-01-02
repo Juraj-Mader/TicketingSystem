@@ -10,7 +10,7 @@ const en = {
       { value: "4", label: "Spring Boot services" },
       { value: "5", label: "Kafka topics" },
       { value: "3", label: "database schemas" },
-      { value: "178", label: "automated tests" },
+      { value: "181", label: "automated tests" },
     ],
     demoNote: "This website isn't connected to the backend yet. It runs on sample data in your browser, with the same rules.",
   },
@@ -94,7 +94,6 @@ const en = {
       { title: "One MySQL server", text: "Each service has its own schema and user, but they share one server. Production would split them." },
       { title: "Dead letters reject the booking", text: "An unreadable event is parked for a person to inspect; nothing replays it automatically." },
       { title: "Rate limits in memory", text: "Each gateway instance counts on its own. Several instances would need a shared store such as Redis." },
-      { title: "Three traces per booking", text: "The outbox relays start new traces. Storing the trace id on the outbox row would join them." },
     ],
   },
 };

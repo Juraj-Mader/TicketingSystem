@@ -5,6 +5,8 @@ import com.sun.net.httpserver.HttpServer;
 import com.ticketing.order.entity.OrderOutcome;
 import com.ticketing.order.repository.OrderRepository;
 import com.ticketing.order.repository.ProcessedBookingRepository;
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.Tracer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
@@ -215,6 +217,41 @@ class OrderFlowIntegrationTest {
         assertThat(processedBookingRepository.findById(bookingId)).isEmpty();
     }
 
+    // ---- tracing
+
+    @Autowired
+    private Tracer tracer;
+
+    // The answer leaves through the outbox later, but still in the trace its booking arrived with.
+    // The second one is invalid, so its answer comes from the dead-letter handler.
+    @Test
+    void answers_stayInTheTraceOfTheirBooking() {
+        String confirmed = newBookingId();
+        String rejected = newBookingId();
+
+        String confirmedTrace = sendTraced(confirmed, event(confirmed, 1L));
+        String rejectedTrace = sendTraced(rejected, event(rejected, 1L).replace("\"ticketCount\":2", "\"ticketCount\":11"));
+
+        assertThat(traceId(awaitMessages("booking-results", confirmed, 1).getFirst())).isEqualTo(confirmedTrace);
+        assertThat(traceId(awaitMessages("booking-results", rejected, 1).getFirst())).isEqualTo(rejectedTrace);
+        assertThat(traceId(awaitMessages("booking-events.DLT", rejected, 1).getFirst())).isEqualTo(rejectedTrace);
+    }
+
+    private String sendTraced(String key, String value) {
+        Span span = tracer.nextSpan().name("test request").start();
+        try (Tracer.SpanInScope scope = tracer.withSpan(span)) {
+            send(key, value);
+            return span.context().traceId();
+        } finally {
+            span.end();
+        }
+    }
+
+    // The trace id is the second part of the traceparent header
+    private static String traceId(ConsumerRecord<String, String> message) {
+        return new String(message.headers().lastHeader("traceparent").value(), StandardCharsets.UTF_8).split("-")[1];
+    }
+
     // ---- helpers
 
     private String confirmedBooking() {
@@ -241,26 +278,30 @@ class OrderFlowIntegrationTest {
         return awaitRecords("booking-results", bookingId, expected);
     }
 
-    // Reads the topic from the start until `expected` records with this key arrived (or 60 s passed)
     private static List<String> awaitRecords(String topic, String key, int expected) {
+        return awaitMessages(topic, key, expected).stream().map(ConsumerRecord::value).toList();
+    }
+
+    // Reads the topic from the start until `expected` records with this key arrived (or 60 s passed)
+    private static List<ConsumerRecord<String, String>> awaitMessages(String topic, String key, int expected) {
         Map<String, Object> config = Map.of(
                 ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers(),
                 ConsumerConfig.GROUP_ID_CONFIG, "test-" + UUID.randomUUID(),
                 ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
-        List<String> values = new ArrayList<>();
+        List<ConsumerRecord<String, String>> messages = new ArrayList<>();
         try (KafkaConsumer<String, String> consumer =
                      new KafkaConsumer<>(config, new StringDeserializer(), new StringDeserializer())) {
             consumer.subscribe(List.of(topic));
             await().atMost(Duration.ofSeconds(60)).until(() -> {
                 for (ConsumerRecord<String, String> record : consumer.poll(Duration.ofMillis(500))) {
                     if (key.equals(record.key())) {
-                        values.add(record.value());
+                        messages.add(record);
                     }
                 }
-                return values.size() >= expected;
+                return messages.size() >= expected;
             });
         }
-        return values;
+        return messages;
     }
 
     private static String newBookingId() {

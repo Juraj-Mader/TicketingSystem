@@ -114,5 +114,4 @@ Technical limits:
 - Kafka still needs ZooKeeper, which Kafka 4 no longer supports.
 - Messages in the dead letter topics have to be checked by hand. Nothing sends them again.
 - The gateway counts rate limits in memory, so running several gateways would need a shared store like Redis.
-- One booking shows up as three separate traces, because the outbox doesn't pass the trace id on.
 - All services share one MySQL server, although each has its own schema and user.

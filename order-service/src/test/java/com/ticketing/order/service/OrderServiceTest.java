@@ -8,6 +8,7 @@ import com.ticketing.order.entity.ProcessedBooking;
 import com.ticketing.order.entity.RejectReason;
 import com.ticketing.order.outbox.OutboxEvent;
 import com.ticketing.order.outbox.OutboxEventRepository;
+import com.ticketing.order.outbox.OutboxTrace;
 import com.ticketing.order.repository.OrderRepository;
 import com.ticketing.order.repository.ProcessedBookingRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,6 +63,9 @@ class OrderServiceTest {
     private OutboxEventRepository outboxEventRepository;
 
     @Mock
+    private OutboxTrace outboxTrace;
+
+    @Mock
     private TransactionTemplate transaction;
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
@@ -72,7 +76,7 @@ class OrderServiceTest {
     void setUp() {
         when(transaction.execute(any())).thenAnswer(call ->
                 call.getArgument(0, TransactionCallback.class).doInTransaction(null));
-        BookingResults results = new BookingResults(outboxEventRepository, jsonMapper);
+        BookingResults results = new BookingResults(outboxEventRepository, outboxTrace, jsonMapper);
         orderService = new OrderService(inventoryServiceClient, orderRepository, processedBookingRepository,
                 results, transaction, jsonMapper);
     }

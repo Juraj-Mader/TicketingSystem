@@ -9,6 +9,7 @@ import com.ticketing.booking.exception.NotEnoughTicketsException;
 import com.ticketing.booking.exception.ResourceNotFoundException;
 import com.ticketing.booking.outbox.OutboxEvent;
 import com.ticketing.booking.outbox.OutboxEventRepository;
+import com.ticketing.booking.outbox.OutboxTrace;
 import com.ticketing.booking.repository.BookingRepository;
 import com.ticketing.booking.repository.CustomerRepository;
 import com.ticketing.booking.request.BookingRequest;
@@ -67,6 +68,9 @@ class BookingServiceTest {
     private OutboxEventRepository outboxEventRepository;
 
     @Mock
+    private OutboxTrace outboxTrace;
+
+    @Mock
     private TransactionTemplate transaction;
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
@@ -81,7 +85,7 @@ class BookingServiceTest {
         doCallRealMethod().when(transaction).executeWithoutResult(any());
         when(bookingRepository.save(any(Booking.class))).thenAnswer(call -> call.getArgument(0));
         bookingService = new BookingService(customerRepository, inventoryServiceClient, bookingRepository,
-                outboxEventRepository, transaction, jsonMapper);
+                outboxEventRepository, outboxTrace, transaction, jsonMapper);
     }
 
     @Test
